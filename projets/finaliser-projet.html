@@ -307,16 +307,6 @@
         return /\.(html?|css|js|json|txt|svg|xml|md|webmanifest)$/i.test(nom || '');
     }
 
-    function jouerEntreeRapideDepuisBas() {
-        const shell = $('finaliserProjetSlideShell');
-        if (!shell) return;
-        shell.classList.remove('is-entered');
-        void shell.offsetWidth;
-        requestAnimationFrame(() => {
-            requestAnimationFrame(() => shell.classList.add('is-entered'));
-        });
-    }
-
     async function chargerProjet(projetId) {
         projetIdCourant = projetId;
         projetActif = null;
@@ -465,6 +455,13 @@
             }
         } catch (e) {}
 
+        let indexPrefere = null;
+        try {
+            if (typeof window.recupererNatif === 'function') {
+                indexPrefere = await window.recupererNatif('indexPrefere');
+            }
+        } catch (e) {}
+
         let totalOctets = 0;
         const fichiersLus = [];
         for (const item of storedFiles) {
@@ -494,50 +491,391 @@
 
         const poidsIcones = await genererIconesDansZip(zip, dossierProjet);
         totalOctets += poidsIcones;
+        const aDesIcones = poidsIcones > 0;
 
-        let swCode = '';
-        try {
-            if (window._swDefaut) {
-                swCode = window._swDefaut;
-            } else {
-                const resSw = await fetch('pwa-kit/sw.js');
-                if (resSw.ok) swCode = await resSw.text();
-            }
-        } catch (e) {}
+        const swCode = `// @siteleap-sw
+const CACHE_SOURCES = 'siteleap-sources-v1';
+const CACHE_NETWORK = 'siteleap-network-v1';
 
-        if (swCode) {
-            swCode = swCode.replace(/ID_DU_PROJET/g, projetIdCourant || '');
-            swCode = swCode.replace(/TON-DOMAINE-NETLIFY\.netlify\.app/g, 'siteleap-two.netlify.app');
+const EXTENSIONS_SOURCES = /\\.(html?|css|js|json|txt|svg|xml|md|webmanifest|png|jpg|jpeg|webp|gif|ico|woff2?|ttf|eot)$/i;
 
-            if (!swCode.includes('// @siteleap-sw')) {
-                swCode = '// @siteleap-sw\n' + swCode;
-            }
-            dossierProjet.file('sw.js', swCode);
-            totalOctets += new Blob([swCode]).size;
+function estFichierSource(request, url) {
+    if (url.origin !== self.location.origin) return false;
+    if (request.mode === 'navigate') return true;
+    const pathname = url.pathname || '';
+    if (pathname.endsWith('/')) return true;
+    return EXTENSIONS_SOURCES.test(pathname);
+}
+
+async function staleWhileRevalidate(request) {
+    const cache = await caches.open(CACHE_SOURCES);
+    const cachedResponse = await cache.match(request);
+
+    const networkPromise = fetch(request).then((response) => {
+        if (response && response.ok) {
+            cache.put(request, response.clone());
         }
+        return response;
+    }).catch(() => null);
 
-        let banniereTemplate = '';
-        try {
-            const resBanner = await fetch('pwa-kit/banniere.html');
-            if (resBanner.ok) banniereTemplate = await resBanner.text();
-        } catch (e) {}
+    if (cachedResponse) {
+        return cachedResponse;
+    }
+
+    const networkResponse = await networkPromise;
+    return networkResponse || Response.error();
+}
+
+async function networkFirst(request) {
+    const cache = await caches.open(CACHE_NETWORK);
+    try {
+        const networkResponse = await fetch(request);
+        if (networkResponse && networkResponse.ok) {
+            cache.put(request, networkResponse.clone());
+        }
+        return networkResponse;
+    } catch (err) {
+        const cachedResponse = await cache.match(request);
+        return cachedResponse || Response.error();
+    }
+}
+
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+
+self.addEventListener('fetch', (e) => {
+    if (e.request.method !== 'GET') return;
+    const url = new URL(e.request.url);
+
+    if (estFichierSource(e.request, url)) {
+        e.respondWith(staleWhileRevalidate(e.request));
+    } else {
+        e.respondWith(networkFirst(e.request));
+    }
+});`;
+        dossierProjet.file('sw.js', swCode);
+        totalOctets += new Blob([swCode]).size;
 
         const poidsFormate = formatPoidsOctets(totalOctets);
 
-        const banniereInjectee = banniereTemplate
-            .replace(/__APP_ICON__/g, 'icons/android/icon-192.png')
-            .replace(/__APP_NAME__/g, echapper(nomSite))
-            .replace(/__APP_SIZE__/g, echapper(poidsFormate))
-            .replace(/__PROJECT_ID__/g, echapper(projetIdCourant || ''))
-            .replace(/\/\.netlify\/functions\/enregistrer-stat/g, DOMAINE_SITELEAP + '/.netlify/functions/enregistrer-stat');
+        const logoImgHtml = aDesIcones
+            ? `<img class="sl-logo" src="@@RACINE@@icons/android/icon-192.png" alt="${echapper(nomSite)}">`
+            : `<div class="sl-logo sl-logo-empty"></div>`;
 
-        const blocInjection = banniereInjectee + '\n';
+        const banniere = `
+<style>
+#sl-install-banner,
+#sl-install-banner * {
+    box-sizing: border-box;
+    margin: 0;
+}
+#sl-install-banner {
+    position: fixed;
+    left: 50%;
+    bottom: 14px;
+    width: calc(100% - 28px);
+    max-width: 440px;
+    transform: translateX(calc(-50% + 100vw));
+    background: #ffffff;
+    border: 1px solid #e6e4de;
+    border-radius: 16px;
+    padding: 14px;
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.12);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    z-index: 99999;
+    visibility: hidden;
+    transition: transform 0.4s ease, visibility 0s linear 0.4s;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+#sl-install-banner.show {
+    transform: translateX(-50%);
+    visibility: visible;
+    transition: transform 0.4s ease, visibility 0s;
+}
+#sl-install-banner .sl-row-top {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+#sl-install-banner .sl-logo {
+    width: 54px;
+    height: 54px;
+    border-radius: 12px;
+    object-fit: cover;
+    flex-shrink: 0;
+    border: 1px solid #eeece6;
+    background: #f5f3ee;
+}
+#sl-install-banner .sl-logo-empty {
+    background: #eeece6;
+}
+#sl-install-banner .sl-text {
+    flex: 1;
+    min-width: 0;
+}
+#sl-install-banner .sl-text strong {
+    display: block;
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: #1a1a1a;
+    line-height: 1.25;
+}
+#sl-install-banner .sl-text span {
+    display: block;
+    font-size: 0.86rem;
+    color: #6b6b62;
+    margin-top: 4px;
+    line-height: 1.25;
+}
+#sl-install-banner .sl-row-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+#sl-install-banner button {
+    flex: 1;
+    border: none;
+    cursor: pointer;
+    font-size: 0.88rem;
+    font-weight: 600;
+    padding: 10px 14px;
+    border-radius: 8px;
+}
+#sl-btn-install {
+    background: #b07d4a;
+    color: #ffffff;
+}
+#sl-btn-cancel {
+    background: #ffffff;
+    color: #6b6b62;
+    border: 1px solid #d8d5cc !important;
+}
+
+#sl-ios-sheet {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 100000;
+    visibility: hidden;
+    pointer-events: none;
+    transition: visibility 0s linear 0.35s;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+#sl-ios-sheet.open {
+    visibility: visible;
+    pointer-events: auto;
+    transition: visibility 0s;
+}
+#sl-ios-sheet .sl-sheet-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.4);
+    opacity: 0;
+    transition: opacity 0.35s ease;
+}
+#sl-ios-sheet.open .sl-sheet-overlay {
+    opacity: 1;
+}
+#sl-ios-sheet .sl-sheet-panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-width: 520px;
+    margin: 0 auto;
+    background: #ffffff;
+    border-radius: 20px 20px 0 0;
+    padding: 10px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+    box-sizing: border-box;
+    box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.15);
+    transform: translateY(100%);
+    transition: transform 0.35s ease;
+}
+#sl-ios-sheet.open .sl-sheet-panel {
+    transform: translateY(0);
+}
+#sl-ios-sheet .sl-sheet-handle {
+    width: 40px;
+    height: 4px;
+    border-radius: 2px;
+    background: #d8d5cc;
+    margin: 0 auto 14px;
+}
+#sl-ios-sheet .sl-sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+#sl-ios-sheet .sl-sheet-head strong {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #1a1a1a;
+}
+#sl-ios-sheet #sl-sheet-close {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: #f5f3ee;
+    color: #1a1a1a;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+#sl-ios-sheet ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+#sl-ios-sheet li {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 0.95rem;
+    line-height: 1.4;
+    color: #1a1a1a;
+}
+#sl-ios-sheet .sl-step-num {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: #b07d4a;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 0.9rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+#sl-ios-sheet .sl-inline-icon {
+    display: inline-block;
+    vertical-align: -4px;
+    margin: 0 2px;
+}
+</style>
+
+<div id="sl-install-banner" role="dialog" aria-label="Installation du site">
+  <div class="sl-row-top">
+    ${logoImgHtml}
+    <div class="sl-text">
+      <strong>${echapper(nomSite)}</strong>
+      <span>Installer le site web (${echapper(poidsFormate)})</span>
+    </div>
+  </div>
+  <div class="sl-row-actions">
+    <button type="button" id="sl-btn-install">Installer</button>
+    <button type="button" id="sl-btn-cancel">Annuler</button>
+  </div>
+</div>
+
+<div id="sl-ios-sheet" role="dialog" aria-label="Installer le site sur iPhone">
+  <div class="sl-sheet-overlay" id="sl-sheet-overlay"></div>
+  <div class="sl-sheet-panel">
+    <div class="sl-sheet-handle"></div>
+    <div class="sl-sheet-head">
+      <strong>Installer ${echapper(nomSite)}</strong>
+      <button type="button" id="sl-sheet-close" aria-label="Fermer">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
+      </button>
+    </div>
+    <ol>
+      <li>
+        <span class="sl-step-num">1</span>
+        <span>Touchez le bouton Partager
+          <svg class="sl-inline-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#b07d4a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>
+          dans la barre de votre navigateur.</span>
+      </li>
+      <li>
+        <span class="sl-step-num">2</span>
+        <span>Faites défiler le menu, puis touchez <strong>« Sur l'écran d'accueil »</strong>.</span>
+      </li>
+      <li>
+        <span class="sl-step-num">3</span>
+        <span>Touchez <strong>« Ajouter »</strong> en haut à droite. L'icône apparaît sur votre écran d'accueil.</span>
+      </li>
+    </ol>
+  </div>
+</div>
+
+<script>
+(function(){
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function(){
+            navigator.serviceWorker.register('sw.js').catch(function(){});
+        });
+    }
+
+    var banner = document.getElementById('sl-install-banner');
+    var sheet = document.getElementById('sl-ios-sheet');
+    if (!banner || !sheet) return;
+
+    var estStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+    if (estStandalone) return;
+
+    var ua = navigator.userAgent || '';
+    var estIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    var deferredPrompt = null;
+
+    function montrerBanniere() { banner.classList.add('show'); }
+    function cacherBanniere() { banner.classList.remove('show'); }
+    function ouvrirFeuille() { sheet.classList.add('open'); }
+    function fermerFeuille() { sheet.classList.remove('open'); }
+
+    window.addEventListener('beforeinstallprompt', function(e){
+        e.preventDefault();
+        deferredPrompt = e;
+        if (!estIOS) montrerBanniere();
+    });
+
+    window.addEventListener('appinstalled', function(){
+        deferredPrompt = null;
+        cacherBanniere();
+    });
+
+    if (estIOS) {
+        window.addEventListener('load', function(){
+            setTimeout(montrerBanniere, 500);
+        });
+    }
+
+    document.getElementById('sl-btn-cancel').addEventListener('click', cacherBanniere);
+
+    document.getElementById('sl-btn-install').addEventListener('click', function(){
+        if (estIOS) {
+            ouvrirFeuille();
+            return;
+        }
+        if (!deferredPrompt) return;
+        cacherBanniere();
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then(function(){
+            deferredPrompt = null;
+        });
+    });
+
+    document.getElementById('sl-sheet-close').addEventListener('click', fermerFeuille);
+    document.getElementById('sl-sheet-overlay').addEventListener('click', fermerFeuille);
+})();
+<\/script>`;
 
         const manifestUrl = DOMAINE_SITELEAP + '/.netlify/functions/servir-manifeste?id=' + encodeURIComponent(projetIdCourant || '');
-
-        const linkManifeste =
-            '<link rel="manifest" href="' + manifestUrl + '">\n' +
-            '<link rel="apple-touch-icon" href="icons/ios/apple-touch-icon-180.png">\n';
 
         let htmlCibleIndex = -1;
         fichiersLus.forEach((f, idx) => {
@@ -550,23 +888,59 @@
             }
         });
 
+        if (typeof indexPrefere === 'number'
+            && fichiersLus[indexPrefere]
+            && fichiersLus[indexPrefere].isText
+            && fichiersLus[indexPrefere].nom.toLowerCase().endsWith('.html')) {
+            htmlCibleIndex = indexPrefere;
+        }
+
         fichiersLus.forEach((f, idx) => {
             let contenuFinal = f.data;
-
-            if (idx === htmlCibleIndex && typeof contenuFinal === 'string') {
-                if (/<head[^>]*>/i.test(contenuFinal)) {
-                    contenuFinal = contenuFinal.replace(/(<head[^>]*>)/i, '$1\n' + linkManifeste);
-                }
-                if (/<\/body>/i.test(contenuFinal)) {
-                    contenuFinal = contenuFinal.replace(/<\/body>/i, blocInjection + '</body>');
-                } else {
-                    contenuFinal = contenuFinal + '\n' + blocInjection;
-                }
-            }
 
             let nomFichierZip = f.nom.replace(/^\/+/, '');
             if (nomFichierZip.startsWith(nomDossierRacine + '/')) {
                 nomFichierZip = nomFichierZip.substring(nomDossierRacine.length + 1);
+            }
+
+            if (idx === htmlCibleIndex && typeof contenuFinal === 'string') {
+                const profondeur = nomFichierZip.split('/').length - 1;
+                const racineRel = profondeur > 0 ? '../'.repeat(profondeur) : './';
+
+                const scriptManifeste = `<script>
+(function(){
+    try {
+        var racine = new URL("${racineRel}", window.location.href).href;
+        var lien = document.createElement('link');
+        lien.rel = 'manifest';
+        lien.href = "${manifestUrl}&site=" + encodeURIComponent(racine);
+        document.head.appendChild(lien);
+    } catch (e) {}
+})();
+<\/script>`;
+
+                const appleIconTag = aDesIcones
+                    ? '<link rel="apple-touch-icon" href="' + racineRel + 'icons/ios/apple-touch-icon-180.png">\n'
+                    : '';
+
+                const linkManifeste = '<meta charset="UTF-8">\n' + scriptManifeste + '\n' + appleIconTag;
+                const banniereFinale = banniere.split('@@RACINE@@').join(racineRel);
+
+                contenuFinal = contenuFinal.replace(/<meta charset="UTF-8">/gi, '');
+                contenuFinal = contenuFinal.replace(/<link rel="manifest"[^>]*>/gi, '');
+                contenuFinal = contenuFinal.replace(/<link rel="apple-touch-icon"[^>]*>/gi, '');
+
+                if (/<head[^>]*>/i.test(contenuFinal)) {
+                    contenuFinal = contenuFinal.replace(/(<head[^>]*>)/i, (m) => m + '\n' + linkManifeste);
+                } else {
+                    contenuFinal = linkManifeste + '\n' + contenuFinal;
+                }
+
+                if (/<\/body>/i.test(contenuFinal)) {
+                    contenuFinal = contenuFinal.replace(/<\/body>/i, () => banniereFinale + '\n</body>');
+                } else {
+                    contenuFinal += '\n' + banniereFinale;
+                }
             }
 
             dossierProjet.file(nomFichierZip, contenuFinal);
@@ -635,21 +1009,16 @@
         }
     }
 
-    // ✅ Retour propre et idempotent
+    // ✅ CORRIGÉ : retour direct vers stats-projet (plus de history.back())
     function retourPropre() {
         if (_fermetureEnCours) return;
         _fermetureEnCours = true;
         _ecranActifFinaliser = false;
 
-        // On tente history.back() pour dépiler l'état 'finaliser-projet'
-        // Le popstate du shell verra l'état précédent (stats-projet) et rechargera la vue
-        try {
-            history.back();
-        } catch (e) {
-            // Fallback : ouvrir directement stats-projet
-            if (typeof window.ouvrirEcranProjet === 'function') {
-                window.ouvrirEcranProjet('stats-projet', projetIdCourant);
-            }
+        if (typeof window.ouvrirEcranProjet === 'function') {
+            window.ouvrirEcranProjet('stats-projet', projetIdCourant);
+        } else if (typeof window.fermerEcranProjet === 'function') {
+            window.fermerEcranProjet();
         }
 
         setTimeout(() => { _fermetureEnCours = false; }, 400);
@@ -659,22 +1028,17 @@
         if (_initialise) return;
         _initialise = true;
 
-        // Bouton flèche → retour propre
         const btnBack = $('btnBackFinaliser');
         if (btnBack) btnBack.addEventListener('click', retourPropre);
 
         const btnOk = $('finalSheetOkBtn');
         if (btnOk) btnOk.addEventListener('click', onOkClick);
 
-        // ✅ Popstate en CAPTURE pour s'exécuter AVANT le listener du shell
-        // et bloquer la propagation (évite le double-traitement → bug navbar)
+        // ✅ CORRIGÉ : le popstate appelle retourPropre() qui recharge stats-projet
         window.addEventListener('popstate', function(e) {
             if (!_ecranActifFinaliser) return;
             e.stopImmediatePropagation();
-            _ecranActifFinaliser = false;
-            _fermetureEnCours = false;
-            // Ne rien faire d'autre : le shell va recharger la vue stats-projet
-            // via son propre popstate qui voit l'état précédent
+            retourPropre();
         }, true);
     }
 
