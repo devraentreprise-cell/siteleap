@@ -487,7 +487,8 @@
             nomDossierRacine = nomSite.toLowerCase().replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'projet';
         }
 
-        const dossierProjet = zip.folder(nomDossierRacine);
+        // Les fichiers sont placés directement à la racine du ZIP (pas de dossier supplémentaire)
+        const dossierProjet = zip;
 
         const poidsIcones = await genererIconesDansZip(zip, dossierProjet);
         totalOctets += poidsIcones;
@@ -847,6 +848,14 @@ self.addEventListener('fetch', (e) => {
     window.addEventListener('appinstalled', function(){
         deferredPrompt = null;
         cacherBanniere();
+        try {
+            fetch("${DOMAINE_SITELEAP}/.netlify/functions/enregistrer-stat", {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: "${echapper(projetIdCourant || '')}" }),
+                keepalive: true
+            }).catch(function(){});
+        } catch (e) {}
     });
 
     if (estIOS) {
@@ -951,7 +960,8 @@ self.addEventListener('fetch', (e) => {
         const url = URL.createObjectURL(blobZip);
         const a = document.createElement('a');
         a.href = url;
-        a.download = nomDossierRacine + '-pwa.zip';
+        const nomZipFinal = nomSite.toLowerCase().replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'projet';
+        a.download = nomZipFinal + '.zip';
         document.body.appendChild(a);
         a.click();
         a.remove();
