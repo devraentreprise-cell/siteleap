@@ -217,6 +217,7 @@ export async function handler(event, context) {
         };
 
         miseAJour[id] = {
+            cleEmail: cleEmail,
             creeLe: horodatage,
             installs_total: 0,
             manifeste: manifeste,
