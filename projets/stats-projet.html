@@ -1,5 +1,5 @@
 <!-- ============================================================ -->
-<!-- STATS-PROJET.HTML — Version corrigée (Modale & Retour)        -->
+<!-- STATS-PROJET.HTML — Version finale sans filtres & retour ok   -->
 <!-- ============================================================ -->
 
 <div id="stats-projet-container">
@@ -706,8 +706,7 @@
     let currentPays = [];
     let mapTrying = false;
 
-    const ORDRE_FORMULES = ['decouverte', 'pro', 'pro-plus'];
-    const NIVEAU_REQUIS = { installations: 0, appareils: 2, pays: 2 };
+    // ✅ MODIFICATION 1 : Variables de formules supprimées
     const JOURS_SEMAINE = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
     const R_DONUT = 56;
     const C_DONUT = 2 * Math.PI * R_DONUT;
@@ -742,16 +741,12 @@
         return 'en_attente';
     }
 
+    // ✅ MODIFICATION 1 : Les fonctions liées aux formules sont gardées pour le badge visuel mais n'influencent plus les données
     function normaliserFormule(f) {
         const v = String(f || 'decouverte').toLowerCase().replace(/[_\s+]/g, '-');
         if (v === 'pro') return 'pro';
         if (v === 'pro-plus' || v === 'proplus') return 'pro-plus';
         return 'decouverte';
-    }
-
-    function niveauFormule(f) {
-        const i = ORDRE_FORMULES.indexOf(normaliserFormule(f));
-        return i < 0 ? 0 : i;
     }
 
     function formuleInfo(f) {
@@ -876,13 +871,8 @@
     function appliquerDonnees() {
         if (!projetActif) return;
 
-        const niveauProjet = niveauFormule(projetActif.formule);
+        // ✅ MODIFICATION 1 : Variables isBloquee supprimées
         const s = estDemo ? STATS_DEMO : (statsReelles || {});
-
-        const isBloquee = {};
-        Object.keys(NIVEAU_REQUIS).forEach(nom => {
-            isBloquee[nom] = estDemo ? false : (niveauProjet < NIVEAU_REQUIS[nom]);
-        });
 
         $('topNom').textContent = projetActif.nom || 'Sans nom';
         majBadgeFormule(projetActif.formule);
@@ -934,9 +924,10 @@
             $('installInsight').innerHTML = '<strong>' + formatNombre(aujourdhui) + " installations aujourd'hui</strong>, soit <strong>autant qu'hier</strong>.";
         }
 
-        const android = isBloquee.appareils ? 0 : (s.installs_android || 0);
-        const ios = isBloquee.appareils ? 0 : (s.installs_ios || 0);
-        const pc = isBloquee.appareils ? 0 : (s.installs_pc || 0);
+        // ✅ MODIFICATION 1 : Filtres isBloquee supprimés pour les appareils
+        const android = s.installs_android || 0;
+        const ios = s.installs_ios || 0;
+        const pc = s.installs_pc || 0;
         const totalDev = android + ios + pc;
 
         devicesCourants = [
@@ -960,25 +951,21 @@
 
         const capDevices = $('explainDevices');
         capDevices.classList.remove('indispo');
-        if (isBloquee.appareils) {
-            capDevices.textContent = 'Données indisponibles';
-            capDevices.classList.add('indispo');
+        
+        // ✅ MODIFICATION 1 : Bloc isBloquee.appareils supprimé
+        const avecDonnees = devicesCourants.filter(d => d.count > 0);
+        if (avecDonnees.length === 0) {
+            capDevices.textContent = 'Aucune installation pour le moment.';
+        } else if (avecDonnees.length === 1) {
+            capDevices.innerHTML = '<strong>100 %</strong> de vos utilisateurs sont sur <strong>' + avecDonnees[0].nom + '</strong>.';
         } else {
-            const avecDonnees = devicesCourants.filter(d => d.count > 0);
-            if (avecDonnees.length === 0) {
-                capDevices.textContent = 'Aucune installation pour le moment.';
-            } else if (avecDonnees.length === 1) {
-                capDevices.innerHTML = '<strong>100 %</strong> de vos utilisateurs sont sur <strong>' + avecDonnees[0].nom + '</strong>.';
-            } else {
-                const top2 = [...avecDonnees].sort((a, b) => b.pct - a.pct).slice(0, 2);
-                const sommePct = Math.round((top2[0].pct + top2[1].pct) * 100);
-                capDevices.innerHTML = '<strong>' + sommePct + ' %</strong> de vos utilisateurs sont sur <strong>' + top2[0].nom + ' et ' + top2[1].nom + '</strong>.';
-            }
+            const top2 = [...avecDonnees].sort((a, b) => b.pct - a.pct).slice(0, 2);
+            const sommePct = Math.round((top2[0].pct + top2[1].pct) * 100);
+            capDevices.innerHTML = '<strong>' + sommePct + ' %</strong> de vos utilisateurs sont sur <strong>' + top2[0].nom + ' et ' + top2[1].nom + '</strong>.';
         }
 
-        if (isBloquee.pays) {
-            currentPays = [];
-        } else if (estDemo) {
+        // ✅ MODIFICATION 1 : Filtre isBloquee.pays supprimé
+        if (estDemo) {
             currentPays = PAYS_DEMO;
         } else {
             currentPays = normaliserPays(s.pays);
@@ -1188,7 +1175,6 @@
         if (el) { el.classList.remove('show'); el.setAttribute('aria-hidden', 'true'); }
     }
 
-    // ✅ CORRIGÉ : Affiche la modale si on est en attente, sinon sort
     function demanderSortie() {
         if (estEnAttente) {
             afficherModalSortie();
@@ -1197,7 +1183,6 @@
         }
     }
 
-    // ✅ CORRIGÉ : Nettoyage propre du DOM via le shell
     function retourPropre() {
         if (_fermetureEnCours) return;
         _fermetureEnCours = true;
@@ -1212,13 +1197,11 @@
         setTimeout(() => { _fermetureEnCours = false; }, 400);
     }
 
-    // ✅ CORRIGÉ : "Plus tard" sort proprement des stats
     function plusTardStats() {
         cacherModalSortie();
         retourPropre();
     }
 
-    // ✅ CORRIGÉ : "Finaliser" ouvre l'écran de finalisation
     function lancerFinalisation() {
         cacherModalSortie();
         _ecranActifStats = false;
@@ -1237,7 +1220,6 @@
         });
 
         const btnBack = $('btnBackStats');
-        // ✅ CORRIGÉ : La flèche affiche la modale
         if (btnBack) btnBack.addEventListener('click', demanderSortie);
 
         const modalEntreeClose = $('modalEntreeStatsClose');
@@ -1247,7 +1229,6 @@
         if (modalEntreeOk) modalEntreeOk.addEventListener('click', cacherModalEntree);
 
         const modalSortieClose = $('modalSortieStatsClose');
-        // ✅ CORRIGÉ : La croix ferme SEULEMENT la modale (on reste sur les stats)
         if (modalSortieClose) modalSortieClose.addEventListener('click', cacherModalSortie);
 
         const modalPlusTard = $('modalPlusTardStats');
@@ -1256,21 +1237,19 @@
         const modalFinaliser = $('modalFinaliserProjet');
         if (modalFinaliser) modalFinaliser.addEventListener('click', lancerFinalisation);
 
+        // ✅ MODIFICATION 2 : Le popstate repousse l'état pour bloquer le shell
         window.addEventListener('popstate', function(e) {
             if (!_ecranActifStats) return;
             e.stopImmediatePropagation();
-            
-            // ✅ CORRIGÉ : Si la modale de sortie est déjà ouverte, on la ferme juste
+
             if (_modalSortieVisible) {
                 cacherModalSortie();
                 history.pushState({ screen: 'stats-projet', projetId: projetIdCourant }, '');
                 return;
             }
 
-            // ✅ CORRIGÉ : Le bouton natif affiche la modale (via demanderSortie)
             demanderSortie();
-            
-            // On repousse l'état pour ne pas quitter si l'utilisateur ferme la modale
+
             if (estEnAttente) {
                 history.pushState({ screen: 'stats-projet', projetId: projetIdCourant }, '');
             }
