@@ -1504,6 +1504,28 @@ document.getElementById('referenceSelarInput').addEventListener('input', functio
     if (err) err.classList.remove('show');
 });
 
+// Lit le # de l'adresse et renvoie l'onglet demandé : 'creer', 'infos', 'notifications', 'home' ou null.
+// Tolère les accents, les majuscules et la présence ou l'absence du "s".
+function ongletDepuisHash(hash) {
+    let brut = String(hash || '').replace(/^#/, '');
+    try { brut = decodeURIComponent(brut); } catch (e) {}
+    brut = brut
+        .toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .split(/[-\/?&=]/)[0]
+        .replace(/s$/, '');
+
+    const ONGLETS = {
+        'creer': 'creer',
+        'info': 'infos',
+        'notification': 'notifications',
+        'projet': 'home',
+        'home': 'home',
+        'accueil': 'home'
+    };
+    return ONGLETS[brut] || null;
+}
+
 async function detecterRetourSelar() {
     let user = null;
     try {
@@ -1530,6 +1552,9 @@ async function detecterRetourSelar() {
 }
 
 window.addEventListener('DOMContentLoaded', async function() {
+    // On lit le # de l'adresse AVANT que replaceState ne l'efface
+    const ongletDemande = ongletDepuisHash(window.location.hash);
+
     try { history.replaceState({ tab: 'home', screen: 'main' }, '', window.location.pathname); } catch (e) {}
 
     try {
@@ -1539,7 +1564,15 @@ window.addEventListener('DOMContentLoaded', async function() {
         ]);
     } catch (e) {}
 
-    runHomeView();
+    if (ongletDemande === 'creer') {
+        runCreateView();
+    } else if (ongletDemande === 'infos') {
+        runGuideView();
+    } else if (ongletDemande === 'notifications') {
+        runNotificationsView();
+    } else {
+        runHomeView();
+    }
     detecterRetourSelar();
     prechargerInfos();
 
