@@ -147,10 +147,14 @@ export async function handler(event, context) {
             return reponseJson(400, { success: false, message: "Identifiant de projet invalide." });
         }
 
-        const snapProjet = await db.ref(idProjet + "/creeLe").once("value");
+        const [snapProjet, snapCleEmail] = await Promise.all([
+            db.ref(idProjet + "/creeLe").once("value"),
+            db.ref(idProjet + "/cleEmail").once("value")
+        ]);
         if (snapProjet.val() === null) {
             return reponseJson(404, { success: false, message: "Projet introuvable." });
         }
+        const cleEmail = snapCleEmail.val();
 
         const headers = event.headers || {};
         const userAgent = headers["user-agent"] || headers["User-Agent"] || "";
@@ -165,13 +169,20 @@ export async function handler(event, context) {
 
         const baseProjet = db.ref(idProjet);
 
-        await Promise.all([
+        const incrementations = [
             incrementerSimple(baseProjet.child("installs_total")),
             incrementerSimple(baseProjet.child("stats/installs_total")),
             incrementerJour(baseProjet.child("stats/installs_par_jour/" + jour)),
             incrementerSimple(baseProjet.child("stats/installs_" + os)),
             incrementerPays(baseProjet.child("stats/pays/" + codePays), infosPays)
-        ]);
+        ];
+
+        // Compteur affiché dans la fiche du projet, sous <cleEmail>/<idProjet>
+        if (typeof cleEmail === "string" && cleEmail) {
+            incrementations.push(incrementerSimple(db.ref(cleEmail + "/" + idProjet + "/installs_total")));
+        }
+
+        await Promise.all(incrementations);
 
         return reponseJson(200, {
             success: true,
