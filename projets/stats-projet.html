@@ -1,5 +1,5 @@
 <!-- ============================================================ -->
-<!-- STATS-PROJET.HTML — Version corrigée                          -->
+<!-- STATS-PROJET.HTML — Version corrigée (Modale & Retour)        -->
 <!-- ============================================================ -->
 
 <div id="stats-projet-container">
@@ -696,7 +696,6 @@
     let estEnAttente = false;
     let _modalEntreeVisible = false;
     let _modalSortieVisible = false;
-    let _sortieAutorisee = false;
     let _initialise = false;
     let _ecranActifStats = false;
     let _fermetureEnCours = false;
@@ -1189,12 +1188,16 @@
         if (el) { el.classList.remove('show'); el.setAttribute('aria-hidden', 'true'); }
     }
 
+    // ✅ CORRIGÉ : Affiche la modale si on est en attente, sinon sort
     function demanderSortie() {
-        if (estEnAttente) afficherModalSortie();
-        else retourPropre();
+        if (estEnAttente) {
+            afficherModalSortie();
+        } else {
+            retourPropre();
+        }
     }
 
-    /* ✅ CORRIGÉ : on nettoie le DOM via fermerEcranProjet() au lieu de history.back() */
+    // ✅ CORRIGÉ : Nettoyage propre du DOM via le shell
     function retourPropre() {
         if (_fermetureEnCours) return;
         _fermetureEnCours = true;
@@ -1209,11 +1212,13 @@
         setTimeout(() => { _fermetureEnCours = false; }, 400);
     }
 
+    // ✅ CORRIGÉ : "Plus tard" sort proprement des stats
     function plusTardStats() {
         cacherModalSortie();
         retourPropre();
     }
 
+    // ✅ CORRIGÉ : "Finaliser" ouvre l'écran de finalisation
     function lancerFinalisation() {
         cacherModalSortie();
         _ecranActifStats = false;
@@ -1232,6 +1237,7 @@
         });
 
         const btnBack = $('btnBackStats');
+        // ✅ CORRIGÉ : La flèche affiche la modale
         if (btnBack) btnBack.addEventListener('click', demanderSortie);
 
         const modalEntreeClose = $('modalEntreeStatsClose');
@@ -1241,7 +1247,8 @@
         if (modalEntreeOk) modalEntreeOk.addEventListener('click', cacherModalEntree);
 
         const modalSortieClose = $('modalSortieStatsClose');
-        if (modalSortieClose) modalSortieClose.addEventListener('click', () => { cacherModalSortie(); retourPropre(); });
+        // ✅ CORRIGÉ : La croix ferme SEULEMENT la modale (on reste sur les stats)
+        if (modalSortieClose) modalSortieClose.addEventListener('click', cacherModalSortie);
 
         const modalPlusTard = $('modalPlusTardStats');
         if (modalPlusTard) modalPlusTard.addEventListener('click', plusTardStats);
@@ -1249,11 +1256,24 @@
         const modalFinaliser = $('modalFinaliserProjet');
         if (modalFinaliser) modalFinaliser.addEventListener('click', lancerFinalisation);
 
-        /* ✅ CORRIGÉ : on appelle retourPropre() qui nettoie le DOM */
         window.addEventListener('popstate', function(e) {
             if (!_ecranActifStats) return;
             e.stopImmediatePropagation();
-            retourPropre();
+            
+            // ✅ CORRIGÉ : Si la modale de sortie est déjà ouverte, on la ferme juste
+            if (_modalSortieVisible) {
+                cacherModalSortie();
+                history.pushState({ screen: 'stats-projet', projetId: projetIdCourant }, '');
+                return;
+            }
+
+            // ✅ CORRIGÉ : Le bouton natif affiche la modale (via demanderSortie)
+            demanderSortie();
+            
+            // On repousse l'état pour ne pas quitter si l'utilisateur ferme la modale
+            if (estEnAttente) {
+                history.pushState({ screen: 'stats-projet', projetId: projetIdCourant }, '');
+            }
         }, true);
 
         window.addEventListener('resize', () => {
@@ -1272,7 +1292,6 @@
             return;
         }
 
-        _sortieAutorisee = false;
         _fermetureEnCours = false;
         _ecranActifStats = true;
         brancherEvenements();
