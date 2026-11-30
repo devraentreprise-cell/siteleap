@@ -1,17 +1,6 @@
 // ==========================================
-// Fichier : enregistrer-stat.js — v2
-// Reçoit un événement d'installation et met à jour les stats sous <idProjet>
-// Appel : POST /.netlify/functions/enregistrer-stat
-//
-// Aligné sur creer-projet.js et lister-projets.js :
-//  - installs_par_jour : clés = noms de jours (lundi…dimanche), valeur = { installs: N }
-//  - OS : installs_android / installs_ios / installs_pc (à plat dans stats)
-//  - pays : stats/pays/<CODE> = { nom, lat, lng, count }
-//  - installs_total : incrémenté à la fois à la racine et dans stats
-//
-// v2 :
-//  - Déduplication par eventId (transaction atomique)
-//  - N'enregistre PAS de pays si le code est "XX" (inconnu)
+// Fichier : enregistrer-stat.js — v3 (sans transactions)
+// Méthode identique à activer-projet.js : lecture puis .set() / .update()
 // ==========================================
 
 import admin from "firebase-admin";
@@ -103,30 +92,6 @@ function detecterCodePays(headers = {}, paysFourni = "") {
     return "XX";
 }
 
-function incrementerSimple(ref) {
-    return ref.transaction(function (courant) {
-        return (Number(courant) || 0) + 1;
-    });
-}
-
-function incrementerJour(refJour) {
-    return refJour.child("installs").transaction(function (courant) {
-        return (Number(courant) || 0) + 1;
-    });
-}
-
-function incrementerPays(refPays, infosPays) {
-    return refPays.transaction(function (courant) {
-        const base = (courant && typeof courant === "object") ? courant : {};
-        return {
-            nom: base.nom || infosPays.nom,
-            lat: typeof base.lat === "number" ? base.lat : infosPays.lat,
-            lng: typeof base.lng === "number" ? base.lng : infosPays.lng,
-            count: (Number(base.count) || 0) + 1
-        };
-    });
-}
-
 export async function handler(event, context) {
     if (event.httpMethod === "OPTIONS") {
         return { statusCode: 204, headers: ENTETES_CORS, body: "" };
@@ -150,68 +115,85 @@ export async function handler(event, context) {
             return reponseJson(400, { success: false, message: "Identifiant de projet invalide." });
         }
 
-        // eventId optionnel mais recommandé
         const eventId = (typeof corps.eventId === "string" && FORMAT_EVENT_ID.test(corps.eventId))
             ? corps.eventId
             : null;
 
-        const [snapProjet, snapCleEmail] = await Promise.all([
-            db.ref(idProjet + "/creeLe").once("value"),
-            db.ref(idProjet + "/cleEmail").once("value")
-        ]);
-        if (snapProjet.val() === null) {
+        // Vérifier que le projet existe
+        const snapCreeLe = await db.ref(idProjet + "/creeLe").once("value");
+        if (snapCreeLe.val() === null) {
             return reponseJson(404, { success: false, message: "Projet introuvable." });
         }
+
+        const snapCleEmail = await db.ref(idProjet + "/cleEmail").once("value");
         const cleEmail = snapCleEmail.val();
 
-        // DÉDUPLICATION : si eventId fourni, on s'assure qu'on ne l'a jamais traité
+        // Déduplication
         if (eventId) {
             const refEvent = db.ref(idProjet + "/_events/" + eventId);
-            const resultat = await refEvent.transaction(function (courant) {
-                if (courant === null) {
-                    return { recuLe: Date.now() };
-                }
-                return; // abort : déjà traité
-            });
-            if (!resultat.committed) {
+            const snapEvent = await refEvent.once("value");
+            if (snapEvent.exists()) {
                 return reponseJson(200, { success: true, doublon: true, id: idProjet });
             }
+            await refEvent.set({ recuLe: Date.now() });
         }
 
         const headers = event.headers || {};
         const userAgent = headers["user-agent"] || headers["User-Agent"] || "";
         const os = detecterOs(userAgent, corps.os);
         const codePays = detecterCodePays(headers, corps.pays);
-        const infosPays = PAYS_CONNUS[codePays] || {
-            nom: "Pays " + codePays,
-            lat: 0,
-            lng: 0
-        };
+        const infosPays = PAYS_CONNUS[codePays] || { nom: "Pays " + codePays, lat: 0, lng: 0 };
         const jour = nomJourCameroun();
         const paysConnu = codePays !== "XX";
 
-        const baseProjet = db.ref(idProjet);
+        // Lecture des valeurs actuelles
+        const snapStats = await db.ref(idProjet + "/stats").once("value");
+        const stats = snapStats.val() || {};
+        
+        const snapInstallsTotal = await db.ref(idProjet + "/installs_total").once("value");
+        const installsTotal = Number(snapInstallsTotal.val()) || 0;
 
-        const incrementations = [
-            incrementerSimple(baseProjet.child("installs_total")),
-            incrementerSimple(baseProjet.child("stats/installs_total")),
-            incrementerJour(baseProjet.child("stats/installs_par_jour/" + jour)),
-            incrementerSimple(baseProjet.child("stats/installs_" + os))
-        ];
+        const snapStatsTotal = await db.ref(idProjet + "/stats/installs_total").once("value");
+        const statsTotal = Number(snapStatsTotal.val()) || 0;
 
-        // N'incrémente pays QUE si on a un code valide (pas "XX")
+        const jourActuel = stats.installs_par_jour && stats.installs_par_jour[jour] 
+            ? (Number(stats.installs_par_jour[jour].installs) || 0) 
+            : 0;
+
+        const osActuel = Number(stats["installs_" + os]) || 0;
+
+        let paysActuel = null;
         if (paysConnu) {
-            incrementations.push(
-                incrementerPays(baseProjet.child("stats/pays/" + codePays), infosPays)
-            );
+            const snapPays = await db.ref(idProjet + "/stats/pays/" + codePays).once("value");
+            paysActuel = snapPays.val() || { nom: infosPays.nom, lat: infosPays.lat, lng: infosPays.lng, count: 0 };
         }
 
-        // Compteur affiché dans la fiche du projet, sous <cleEmail>/<idProjet>
+        // Préparation de la mise à jour avec .update()
+        const miseAJour = {};
+        
+        miseAJour["/" + idProjet + "/installs_total"] = installsTotal + 1;
+        miseAJour["/" + idProjet + "/stats/installs_total"] = statsTotal + 1;
+        miseAJour["/" + idProjet + "/stats/installs_par_jour/" + jour + "/installs"] = jourActuel + 1;
+        miseAJour["/" + idProjet + "/stats/installs_" + os] = osActuel + 1;
+        
+        if (paysConnu) {
+            miseAJour["/" + idProjet + "/stats/pays/" + codePays] = {
+                nom: paysActuel.nom || infosPays.nom,
+                lat: typeof paysActuel.lat === "number" ? paysActuel.lat : infosPays.lat,
+                lng: typeof paysActuel.lng === "number" ? paysActuel.lng : infosPays.lng,
+                count: (Number(paysActuel.count) || 0) + 1
+            };
+        }
+
+        // Compteur sous <cleEmail>/<idProjet>
         if (typeof cleEmail === "string" && cleEmail) {
-            incrementations.push(incrementerSimple(db.ref(cleEmail + "/" + idProjet + "/installs_total")));
+            const snapEmailInstalls = await db.ref(cleEmail + "/" + idProjet + "/installs_total").once("value");
+            const emailInstalls = Number(snapEmailInstalls.val()) || 0;
+            miseAJour["/" + cleEmail + "/" + idProjet + "/installs_total"] = emailInstalls + 1;
         }
 
-        await Promise.all(incrementations);
+        // Écriture atomique
+        await db.ref().update(miseAJour);
 
         return reponseJson(200, {
             success: true,
