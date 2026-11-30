@@ -1,5 +1,5 @@
 // ==========================================
-// Fichier : enregistrer-stat.js
+// Fichier : enregistrer-stat.js — v2
 // Reçoit un événement d'installation et met à jour les stats sous <idProjet>
 // Appel : POST /.netlify/functions/enregistrer-stat
 //
@@ -8,6 +8,10 @@
 //  - OS : installs_android / installs_ios / installs_pc (à plat dans stats)
 //  - pays : stats/pays/<CODE> = { nom, lat, lng, count }
 //  - installs_total : incrémenté à la fois à la racine et dans stats
+//
+// v2 :
+//  - Déduplication par eventId (transaction atomique)
+//  - N'enregistre PAS de pays si le code est "XX" (inconnu)
 // ==========================================
 
 import admin from "firebase-admin";
@@ -22,10 +26,10 @@ if (!admin.apps.length) {
 const db = admin.database();
 
 const FORMAT_ID_PROJET = /^[A-Za-z0-9-]{8,64}$/;
+const FORMAT_EVENT_ID  = /^[A-Za-z0-9-]{6,64}$/;
 
 const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 
-// Mapping code pays -> nom + coordonnées
 const PAYS_CONNUS = {
     CM: { nom: "Cameroun",      lat: 3.848,   lng: 11.502 },
     FR: { nom: "France",        lat: 46.2276, lng: 2.2137 },
@@ -59,7 +63,6 @@ function reponseJson(statusCode, payload) {
     };
 }
 
-// Nom du jour à l'heure du Cameroun (Africa/Douala), en français
 function nomJourCameroun() {
     const dateStr = new Intl.DateTimeFormat("en-CA", {
         timeZone: "Africa/Douala",
@@ -147,6 +150,11 @@ export async function handler(event, context) {
             return reponseJson(400, { success: false, message: "Identifiant de projet invalide." });
         }
 
+        // eventId optionnel mais recommandé
+        const eventId = (typeof corps.eventId === "string" && FORMAT_EVENT_ID.test(corps.eventId))
+            ? corps.eventId
+            : null;
+
         const [snapProjet, snapCleEmail] = await Promise.all([
             db.ref(idProjet + "/creeLe").once("value"),
             db.ref(idProjet + "/cleEmail").once("value")
@@ -155,6 +163,20 @@ export async function handler(event, context) {
             return reponseJson(404, { success: false, message: "Projet introuvable." });
         }
         const cleEmail = snapCleEmail.val();
+
+        // DÉDUPLICATION : si eventId fourni, on s'assure qu'on ne l'a jamais traité
+        if (eventId) {
+            const refEvent = db.ref(idProjet + "/_events/" + eventId);
+            const resultat = await refEvent.transaction(function (courant) {
+                if (courant === null) {
+                    return { recuLe: Date.now() };
+                }
+                return; // abort : déjà traité
+            });
+            if (!resultat.committed) {
+                return reponseJson(200, { success: true, doublon: true, id: idProjet });
+            }
+        }
 
         const headers = event.headers || {};
         const userAgent = headers["user-agent"] || headers["User-Agent"] || "";
@@ -166,6 +188,7 @@ export async function handler(event, context) {
             lng: 0
         };
         const jour = nomJourCameroun();
+        const paysConnu = codePays !== "XX";
 
         const baseProjet = db.ref(idProjet);
 
@@ -173,9 +196,15 @@ export async function handler(event, context) {
             incrementerSimple(baseProjet.child("installs_total")),
             incrementerSimple(baseProjet.child("stats/installs_total")),
             incrementerJour(baseProjet.child("stats/installs_par_jour/" + jour)),
-            incrementerSimple(baseProjet.child("stats/installs_" + os)),
-            incrementerPays(baseProjet.child("stats/pays/" + codePays), infosPays)
+            incrementerSimple(baseProjet.child("stats/installs_" + os))
         ];
+
+        // N'incrémente pays QUE si on a un code valide (pas "XX")
+        if (paysConnu) {
+            incrementations.push(
+                incrementerPays(baseProjet.child("stats/pays/" + codePays), infosPays)
+            );
+        }
 
         // Compteur affiché dans la fiche du projet, sous <cleEmail>/<idProjet>
         if (typeof cleEmail === "string" && cleEmail) {
@@ -188,7 +217,7 @@ export async function handler(event, context) {
             success: true,
             id: idProjet,
             os: os,
-            pays: codePays,
+            pays: paysConnu ? codePays : null,
             jour: jour
         });
 
