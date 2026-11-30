@@ -1,5 +1,5 @@
 <!-- ============================================================ -->
-<!-- FINALISER-PROJET.HTML — Version corrigée                      -->
+<!-- FINALISER-PROJET.HTML — Version corrigée v2                   -->
 <!-- ============================================================ -->
 
 <div id="finaliser-projet-container">
@@ -442,7 +442,12 @@
         return total;
     }
 
-    async function genererZipProjet(projet) {
+    // ✅ MODIFIÉ : signature avec idProjet explicite
+    async function genererZipProjet(projet, idProjet) {
+        if (!idProjet) {
+            throw new Error("ID projet manquant — génération annulée.");
+        }
+
         await assurerJSZip();
 
         const zip = new window.JSZip();
@@ -487,7 +492,6 @@
             nomDossierRacine = nomSite.toLowerCase().replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'projet';
         }
 
-        // Les fichiers sont placés directement à la racine du ZIP (pas de dossier supplémentaire)
         const dossierProjet = zip;
 
         const poidsIcones = await genererIconesDansZip(zip, dossierProjet);
@@ -563,6 +567,8 @@ self.addEventListener('fetch', (e) => {
             ? `<img class="sl-logo" src="@@RACINE@@icons/android/icon-192.png" alt="${echapper(nomSite)}">`
             : `<div class="sl-logo sl-logo-empty"></div>`;
 
+        // ✅ MODIFIÉ : bannière avec file d'attente, envoi au clic + appinstalled,
+        // eventId partagé pour déduplication serveur, sendBeacon fallback, retry
         const banniere = `
 <style>
 #sl-install-banner,
@@ -826,13 +832,88 @@ self.addEventListener('fetch', (e) => {
     var sheet = document.getElementById('sl-ios-sheet');
     if (!banner || !sheet) return;
 
+    var ID_PROJET = "@@ID_PROJET@@";
+    var URL_STAT  = "${DOMAINE_SITELEAP}/.netlify/functions/enregistrer-stat";
+    var CLE_FILE  = 'sl_pending_stats_v1';
+
+    if (!ID_PROJET) {
+        console.error('[sl] ID projet vide — envoi stats désactivé');
+    }
+
     var estStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
     if (estStandalone) return;
 
     var ua = navigator.userAgent || '';
     var estIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var osDetecte = estIOS ? 'ios' : (/android/i.test(ua) ? 'android' : 'pc');
 
     var deferredPrompt = null;
+    var envoiEffectue = false;
+    var eventIdPartage = null;
+
+    function nouvelEventId() {
+        return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+    }
+
+    function lireFile() {
+        try { return JSON.parse(localStorage.getItem(CLE_FILE) || '[]'); }
+        catch (e) { return []; }
+    }
+    function ecrireFile(liste) {
+        try { localStorage.setItem(CLE_FILE, JSON.stringify(liste)); } catch (e) {}
+    }
+    function ajouterAFile(payload) {
+        var liste = lireFile();
+        if (liste.length > 50) liste = liste.slice(-50);
+        liste.push(payload);
+        ecrireFile(liste);
+    }
+
+    function envoyerStat(payload, options) {
+        options = options || {};
+        if (!payload || !payload.id) return Promise.resolve(false);
+
+        var url = URL_STAT;
+
+        if (options.beacon && navigator.sendBeacon) {
+            try {
+                var blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+                if (navigator.sendBeacon(url, blob)) return Promise.resolve(true);
+            } catch (e) {}
+        }
+
+        return fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            keepalive: true
+        }).then(function(r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return true;
+        }).catch(function() {
+            ajouterAFile(payload);
+            return false;
+        });
+    }
+
+    function viderFile() {
+        var liste = lireFile();
+        if (!liste.length) return;
+        ecrireFile([]);
+        liste.forEach(function(p) {
+            envoyerStat(p).then(function(ok) {
+                if (!ok) ajouterAFile(p);
+            });
+        });
+    }
+
+    window.addEventListener('online', viderFile);
+    window.addEventListener('load', viderFile);
+
+    window.addEventListener('pagehide', function() {
+        if (envoiEffectue || !eventIdPartage) return;
+        envoyerStat({ id: ID_PROJET, os: osDetecte, eventId: eventIdPartage }, { beacon: true });
+    });
 
     function montrerBanniere() { banner.classList.add('show'); }
     function cacherBanniere() { banner.classList.remove('show'); }
@@ -848,14 +929,10 @@ self.addEventListener('fetch', (e) => {
     window.addEventListener('appinstalled', function(){
         deferredPrompt = null;
         cacherBanniere();
-        try {
-            fetch("${DOMAINE_SITELEAP}/.netlify/functions/enregistrer-stat", {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id: "${echapper(projetIdCourant || '')}" }),
-                keepalive: true
-            }).catch(function(){});
-        } catch (e) {}
+        // 2e envoi avec le MÊME eventId → dédupliqué côté serveur
+        if (eventIdPartage) {
+            envoyerStat({ id: ID_PROJET, os: osDetecte, eventId: eventIdPartage });
+        }
     });
 
     if (estIOS) {
@@ -867,16 +944,19 @@ self.addEventListener('fetch', (e) => {
     document.getElementById('sl-btn-cancel').addEventListener('click', cacherBanniere);
 
     document.getElementById('sl-btn-install').addEventListener('click', function(){
-        if (estIOS) {
-            ouvrirFeuille();
-            return;
+        // ENVOI IMMÉDIAT — couvre iOS, Firefox, et tous les cas où
+        // appinstalled ne se déclenche pas
+        if (!envoiEffectue && ID_PROJET) {
+            envoiEffectue = true;
+            eventIdPartage = nouvelEventId();
+            envoyerStat({ id: ID_PROJET, os: osDetecte, eventId: eventIdPartage });
         }
+
+        if (estIOS) { ouvrirFeuille(); return; }
         if (!deferredPrompt) return;
         cacherBanniere();
         deferredPrompt.prompt();
-        deferredPrompt.userChoice.then(function(){
-            deferredPrompt = null;
-        });
+        deferredPrompt.userChoice.then(function(){ deferredPrompt = null; });
     });
 
     document.getElementById('sl-sheet-close').addEventListener('click', fermerFeuille);
@@ -884,7 +964,7 @@ self.addEventListener('fetch', (e) => {
 })();
 <\/script>`;
 
-        const manifestUrl = DOMAINE_SITELEAP + '/.netlify/functions/servir-manifeste?id=' + encodeURIComponent(projetIdCourant || '');
+        const manifestUrl = DOMAINE_SITELEAP + '/.netlify/functions/servir-manifeste?id=' + encodeURIComponent(idProjet);
 
         let htmlCibleIndex = -1;
         fichiersLus.forEach((f, idx) => {
@@ -933,7 +1013,9 @@ self.addEventListener('fetch', (e) => {
                     : '';
 
                 const linkManifeste = '<meta charset="UTF-8">\n' + scriptManifeste + '\n' + appleIconTag;
-                const banniereFinale = banniere.split('@@RACINE@@').join(racineRel);
+                let banniereFinale = banniere.split('@@RACINE@@').join(racineRel);
+                // Injection de l'ID projet dans la bannière
+                banniereFinale = banniereFinale.split('@@ID_PROJET@@').join(idProjet);
 
                 contenuFinal = contenuFinal.replace(/<meta charset="UTF-8">/gi, '');
                 contenuFinal = contenuFinal.replace(/<link rel="manifest"[^>]*>/gi, '');
@@ -991,8 +1073,25 @@ self.addEventListener('fetch', (e) => {
         }
     }
 
+    // ✅ MODIFIÉ : garde-fou + id explicite
     async function onOkClick() {
         if (_zipEnCours) return;
+
+        // GARDE-FOU : id obligatoire
+        if (!projetIdCourant) {
+            console.error('[Finaliser] projetIdCourant null — rechargement...');
+            if (typeof window._authUser !== 'undefined') {
+                try {
+                    const idDepuisURL = new URLSearchParams(location.search).get('id');
+                    if (idDepuisURL) await chargerProjet(idDepuisURL);
+                } catch (e) {}
+            }
+        }
+        if (!projetIdCourant) {
+            alert("Impossible de finaliser : projet introuvable. Rechargez la page.");
+            return;
+        }
+
         _zipEnCours = true;
 
         const btn = $('finalSheetOkBtn');
@@ -1003,13 +1102,12 @@ self.addEventListener('fetch', (e) => {
         }
 
         try {
-            await genererZipProjet(projetActif);
-            if (projetIdCourant) {
-                await activerProjet(projetIdCourant);
-            }
+            await genererZipProjet(projetActif, projetIdCourant);
+            await activerProjet(projetIdCourant);
             retourListePrincipale();
         } catch (err) {
             console.error('[Finaliser] Erreur :', err);
+            alert("Une erreur est survenue. Réessayez.");
         } finally {
             _zipEnCours = false;
             if (btn) {
@@ -1019,7 +1117,6 @@ self.addEventListener('fetch', (e) => {
         }
     }
 
-    // ✅ CORRIGÉ : retour direct vers stats-projet (plus de history.back())
     function retourPropre() {
         if (_fermetureEnCours) return;
         _fermetureEnCours = true;
@@ -1044,7 +1141,6 @@ self.addEventListener('fetch', (e) => {
         const btnOk = $('finalSheetOkBtn');
         if (btnOk) btnOk.addEventListener('click', onOkClick);
 
-        // ✅ CORRIGÉ : le popstate appelle retourPropre() qui recharge stats-projet
         window.addEventListener('popstate', function(e) {
             if (!_ecranActifFinaliser) return;
             e.stopImmediatePropagation();
