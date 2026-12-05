@@ -1,5 +1,5 @@
 // ==========================================
-// Fichier : enregistrer-stat.js — v3 (sans transactions)
+// Fichier : enregistrer-stat.js — v4 (avec langues)
 // Méthode identique à activer-projet.js : lecture puis .set() / .update()
 // ==========================================
 
@@ -92,6 +92,14 @@ function detecterCodePays(headers = {}, paysFourni = "") {
     return "XX";
 }
 
+function detecterCodeLangue(langueFournie) {
+    if (typeof langueFournie !== "string") return "fr";
+    const brut = langueFournie.trim().toLowerCase();
+    const premier = brut.split(/[-,;]/)[0];
+    if (/^[a-z]{2,3}$/.test(premier)) return premier;
+    return "fr";
+}
+
 export async function handler(event, context) {
     if (event.httpMethod === "OPTIONS") {
         return { statusCode: 204, headers: ENTETES_CORS, body: "" };
@@ -142,6 +150,7 @@ export async function handler(event, context) {
         const userAgent = headers["user-agent"] || headers["User-Agent"] || "";
         const os = detecterOs(userAgent, corps.os);
         const codePays = detecterCodePays(headers, corps.pays);
+        const codeLangue = detecterCodeLangue(corps.langue);
         const infosPays = PAYS_CONNUS[codePays] || { nom: "Pays " + codePays, lat: 0, lng: 0 };
         const jour = nomJourCameroun();
         const paysConnu = codePays !== "XX";
@@ -168,6 +177,10 @@ export async function handler(event, context) {
             paysActuel = snapPays.val() || { nom: infosPays.nom, lat: infosPays.lat, lng: infosPays.lng, count: 0 };
         }
 
+        // Lecture de la langue actuelle
+        const snapLangue = await db.ref(idProjet + "/stats/langues/" + codeLangue).once("value");
+        const langueActuelle = Number(snapLangue.val()) || 0;
+
         // Préparation de la mise à jour avec .update()
         const miseAJour = {};
         
@@ -175,6 +188,7 @@ export async function handler(event, context) {
         miseAJour["/" + idProjet + "/stats/installs_total"] = statsTotal + 1;
         miseAJour["/" + idProjet + "/stats/installs_par_jour/" + jour + "/installs"] = jourActuel + 1;
         miseAJour["/" + idProjet + "/stats/installs_" + os] = osActuel + 1;
+        miseAJour["/" + idProjet + "/stats/langues/" + codeLangue] = langueActuelle + 1;
         
         if (paysConnu) {
             miseAJour["/" + idProjet + "/stats/pays/" + codePays] = {
@@ -200,6 +214,7 @@ export async function handler(event, context) {
             id: idProjet,
             os: os,
             pays: paysConnu ? codePays : null,
+            langue: codeLangue,
             jour: jour
         });
 
