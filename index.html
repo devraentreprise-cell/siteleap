@@ -695,6 +695,8 @@ window.addEventListener('popstate', function(e) {
     if (activeConfirmModal === 'files') { closeConfirmDeleteAllFiles(); return; }
     if (isGoogleAuthModalOpen) { closeGoogleAuthModal(); return; }
     if (isRefSheetOpen) { closeRefSheet(); return; }
+    // NOUVEAU : si la sheet de sélection de principal.html est ouverte, ne pas interférer
+    if (window._sheetSelectionOuverte) return;
 
     const state = e.state || { tab: 'home', screen: 'main' };
     const tab = state.tab || 'home';
@@ -991,7 +993,54 @@ async function chargerFichiersCreate(token) {
     return true;
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   VÉRIFICATION D'ÉLIGIBILITÉ À LA CRÉATION (100% locale, 0 fetch)
+   ═══════════════════════════════════════════════════════════════ */
+const LIMITE_EN_ATTENTE = 1;
+const LIMITE_SUSPENDUS  = 2;
+
+function verifierCreation() {
+    const cache = window._cacheProjetsModule;
+    if (!cache || !cache.loaded || !Array.isArray(cache.projets)) {
+        return { autorise: true };
+    }
+
+    let enAttente = 0;
+    let suspendus = 0;
+    for (let i = 0; i < cache.projets.length; i++) {
+        const p = cache.projets[i];
+        if (!p) continue;
+        const st = String(p.statut || '').toLowerCase().replace(/-/g, '_');
+        if (st === 'en_attente') enAttente++;
+        else if (st === 'suspendu') suspendus++;
+    }
+
+    if (enAttente >= LIMITE_EN_ATTENTE) {
+        return {
+            autorise: false,
+            raison: 'EN_ATTENTE',
+            message: "Vous avez déjà un projet en attente. Activez-le avant d'en créer un autre."
+        };
+    }
+
+    if (suspendus >= LIMITE_SUSPENDUS) {
+        return {
+            autorise: false,
+            raison: 'SUSPENDUS',
+            message: "Vous avez déjà 2 projets suspendus. Débloquez-les avant d'en créer un nouveau."
+        };
+    }
+
+    return { autorise: true };
+}
+window.verifierCreation = verifierCreation;
+
 function runCreateView() {
+    const verif = verifierCreation();
+    if (!verif.autorise) {
+        showNotification(verif.message, 'error');
+        return;
+    }
     closeAllOverlays();
     sortirDuProjet();
     if (ongletActif !== 'creer') {
@@ -1347,6 +1396,137 @@ async function lancerCreationProjet() {
 }
 window.lancerCreationProjet = lancerCreationProjet;
 
+/* ═══════════════════════════════════════════════════════════════
+   MISE À JOUR D'UN PROJET DEPUIS LA SÉLECTION
+   Même protocole que lancerCreationProjet(), mais pointe vers
+   mettre-a-jour-projet avec projetId, et affiche le bon message.
+   ═══════════════════════════════════════════════════════════════ */
+async function mettreAJourProjetDepuisSelection(projetId) {
+    try {
+        const nomApp        = await recupererNatif('nomApp');
+        const nomCourt      = await recupererNatif('nomCourt');
+        let logo            = await recupererNatif('logo');
+        const couleurFond   = (await recupererNatif('couleurFond'))   || '#ffffff';
+        const themeColor    = (await recupererNatif('themeColor'))    || '#ffffff';
+        const display       = (await recupererNatif('display'))       || 'standalone';
+        const orientation   = (await recupererNatif('orientation'))   || 'portrait';
+        const launchHandler = (await recupererNatif('launchHandler')) || 'navigate-existing';
+        const translations  = (await recupererNatif('translations'))  || [];
+
+        if (logo && typeof logo !== 'string') {
+            try {
+                logo = await new Promise(function(resolve, reject) {
+                    const reader = new FileReader();
+                    reader.onload = function() {
+                        if (reader.result && typeof reader.result === 'string') {
+                            resolve(reader.result);
+                        } else {
+                            reject(new Error('FileReader a renvoyé un résultat invalide'));
+                        }
+                    };
+                    reader.onerror = function() {
+                        reject(reader.error || new Error('FileReader error'));
+                    };
+                    reader.readAsDataURL(logo);
+                });
+            } catch (e) {
+                console.error('[Mise à jour] Conversion logo échouée :', e, logo);
+                showNotification("L'icône est illisible. Rechargez-la depuis l'écran Icône.", 'error');
+                return false;
+            }
+        }
+
+        if (typeof logo !== 'string' || !logo.startsWith('data:image/')) {
+            console.error('[Mise à jour] Logo final invalide :', String(logo).slice(0, 100));
+            showNotification("L'icône du site est introuvable. Rechargez-la.", 'error');
+            return false;
+        }
+
+        if (!nomApp || !String(nomApp).trim()) {
+            showNotification('Le nom du site est obligatoire.', 'error');
+            return false;
+        }
+
+        if (!window._authUser || !window._authUser.email) {
+            pendingCreationAfterAuth = true;
+            openGoogleAuthModal("Connexion Google requise : connectez-vous à votre compte Google pour mettre à jour le projet.");
+            return false;
+        }
+
+        const manifeste = {
+            name:             String(nomApp).trim(),
+            short_name:       String(nomCourt || nomApp).trim().slice(0, 12),
+            start_url:        '/',
+            scope:            '/',
+            display:          (display === 'fullscreen') ? 'fullscreen' : 'standalone',
+            orientation:      orientation,
+            theme_color:      themeColor,
+            background_color: couleurFond,
+            lang:             'fr',
+            launch_handler:   { client_mode: launchHandler }
+        };
+        if (Array.isArray(translations) && translations.length > 0) {
+            manifeste.translations = translations;
+        }
+
+        let jeton;
+        try {
+            jeton = await window._authUser.getIdToken();
+        } catch (e) {
+            pendingCreationAfterAuth = true;
+            openGoogleAuthModal("Votre session Google a expiré. Connectez-vous à nouveau pour continuer.");
+            return false;
+        }
+
+        const response = await fetch('/.netlify/functions/mettre-a-jour-projet', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                jeton: jeton,
+                projetId: projetId,
+                manifeste: manifeste,
+                image: logo
+            })
+        });
+
+        const resultat = await response.json();
+
+        if (!resultat || !resultat.success) {
+            const message = (resultat && resultat.message)
+                ? resultat.message
+                : 'Échec de la mise à jour du projet.';
+            const estErreurAuth = /auth|token|jeton|connexion|connect|google|unauthenticated|permission/i.test(message)
+                || response.status === 401;
+            if (estErreurAuth) {
+                pendingCreationAfterAuth = true;
+                openGoogleAuthModal(message);
+            } else {
+                showNotification(message, 'error');
+            }
+            return false;
+        }
+
+        console.log('[Mise à jour projet] Succès, id =', projetId);
+        showNotification('Projet mis à jour avec succès !', 'success');
+
+        if (window._cacheProjetsModule) {
+            window._cacheProjetsModule.loaded = false;
+            window._cacheProjetsModule.projets = [];
+        }
+        cacheOnglets.projets.html = null;
+        cacheOnglets.projets.codesScripts = [];
+
+        await runHomeView();
+        return true;
+
+    } catch (e) {
+        console.error('[Mise à jour projet] Erreur :', e);
+        showNotification('Erreur de connexion avec le serveur.', 'error');
+        return false;
+    }
+}
+window.mettreAJourProjetDepuisSelection = mettreAJourProjetDepuisSelection;
+
 let isRefSheetOpen = false;
 
 function openRefSheet() {
@@ -1504,8 +1684,6 @@ document.getElementById('referenceSelarInput').addEventListener('input', functio
     if (err) err.classList.remove('show');
 });
 
-// Lit le # de l'adresse et renvoie l'onglet demandé : 'creer', 'infos', 'notifications', 'home' ou null.
-// Tolère les accents, les majuscules et la présence ou l'absence du "s".
 function ongletDepuisHash(hash) {
     let brut = String(hash || '').replace(/^#/, '');
     try { brut = decodeURIComponent(brut); } catch (e) {}
@@ -1552,7 +1730,6 @@ async function detecterRetourSelar() {
 }
 
 window.addEventListener('DOMContentLoaded', async function() {
-    // On lit le # de l'adresse AVANT que replaceState ne l'efface
     const ongletDemande = ongletDepuisHash(window.location.hash);
 
     try { history.replaceState({ tab: 'home', screen: 'main' }, '', window.location.pathname); } catch (e) {}
