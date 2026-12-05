@@ -1,5 +1,5 @@
 <!-- ============================================================ -->
-<!-- FINALISER-PROJET.HTML — Version corrigée v2                   -->
+<!-- FINALISER-PROJET.HTML — Version corrigée v4 (avec langues)    -->
 <!-- ============================================================ -->
 
 <div id="finaliser-projet-container">
@@ -365,13 +365,13 @@
     }
 
     const ICONES_A_GENERER = [
-        { dossier: 'android', nom: 'icon-192.png',             taille: 192, padding: 0,  bg: null },
-        { dossier: 'android', nom: 'icon-512.png',             taille: 512, padding: 0,  bg: null },
-        { dossier: 'android', nom: 'icon-192-maskable.png',    taille: 192, padding: 19, bg: '#ffffff' },
-        { dossier: 'android', nom: 'icon-512-maskable.png',    taille: 512, padding: 51, bg: '#ffffff' },
-        { dossier: 'ios',     nom: 'apple-touch-icon-180.png', taille: 180, padding: 0,  bg: '#ffffff' },
-        { dossier: 'ios',     nom: 'apple-touch-icon-152.png', taille: 152, padding: 0,  bg: '#ffffff' },
-        { dossier: 'favicon', nom: 'favicon-32.png',           taille: 32,  padding: 0,  bg: null }
+        { dossier: 'android', nom: 'icon-192.png',             taille: 192, padding: 0,   bg: null,      autoBg: false },
+        { dossier: 'android', nom: 'icon-512.png',             taille: 512, padding: 0,   bg: null,      autoBg: false },
+        { dossier: 'android', nom: 'icon-192-maskable.png',    taille: 192, padding: 38,  bg: null,      autoBg: true  },
+        { dossier: 'android', nom: 'icon-512-maskable.png',    taille: 512, padding: 102, bg: null,      autoBg: true  },
+        { dossier: 'ios',     nom: 'apple-touch-icon-180.png', taille: 180, padding: 0,   bg: '#ffffff', autoBg: false },
+        { dossier: 'ios',     nom: 'apple-touch-icon-152.png', taille: 152, padding: 0,   bg: '#ffffff', autoBg: false },
+        { dossier: 'favicon', nom: 'favicon-32.png',           taille: 32,  padding: 0,   bg: null,      autoBg: false }
     ];
 
     function blobVersImage(blob) {
@@ -382,6 +382,38 @@
             img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Image invalide")); };
             img.src = url;
         });
+    }
+
+    function detecterCouleurDominante(img) {
+        const c = document.createElement('canvas');
+        c.width = 32; c.height = 32;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, 32, 32);
+        const d = ctx.getImageData(0, 0, 32, 32).data;
+
+        const counts = {};
+        let maxCount = 0;
+        let dominant = '#000000';
+
+        for (let y = 0; y < 32; y++) {
+            for (let x = 0; x < 32; x++) {
+                if (!(x < 2 || x >= 30 || y < 2 || y >= 30)) continue;
+                const i = (y * 32 + x) * 4;
+                if (d[i + 3] < 200) continue;
+
+                const r = Math.min(255, Math.round(d[i] / 8) * 8);
+                const g = Math.min(255, Math.round(d[i + 1] / 8) * 8);
+                const b = Math.min(255, Math.round(d[i + 2] / 8) * 8);
+                const key = `rgb(${r}, ${g}, ${b})`;
+
+                counts[key] = (counts[key] || 0) + 1;
+                if (counts[key] > maxCount) {
+                    maxCount = counts[key];
+                    dominant = key;
+                }
+            }
+        }
+        return dominant;
     }
 
     function genererIcone(img, taille, padding, backgroundColor) {
@@ -425,6 +457,8 @@
         if (!logoBlob) return 0;
 
         const img = await blobVersImage(logoBlob);
+        const fondMaskable = detecterCouleurDominante(img);
+
         const dossierIcons = dossierCible ? dossierCible.folder('icons') : zip.folder('icons');
         const dossierAndroid = dossierIcons.folder('android');
         const dossierIos = dossierIcons.folder('ios');
@@ -432,7 +466,8 @@
 
         let total = 0;
         for (const item of ICONES_A_GENERER) {
-            const iconeBlob = await genererIcone(img, item.taille, item.padding, item.bg);
+            const couleurFond = item.autoBg ? fondMaskable : item.bg;
+            const iconeBlob = await genererIcone(img, item.taille, item.padding, couleurFond);
             const cible = item.dossier === 'android' ? dossierAndroid
                         : item.dossier === 'ios'     ? dossierIos
                         : dossierFavicon;
@@ -442,7 +477,6 @@
         return total;
     }
 
-    // ✅ MODIFIÉ : signature avec idProjet explicite
     async function genererZipProjet(projet, idProjet) {
         if (!idProjet) {
             throw new Error("ID projet manquant — génération annulée.");
@@ -567,8 +601,6 @@ self.addEventListener('fetch', (e) => {
             ? `<img class="sl-logo" src="@@RACINE@@icons/android/icon-192.png" alt="${echapper(nomSite)}">`
             : `<div class="sl-logo sl-logo-empty"></div>`;
 
-        // ✅ MODIFIÉ : bannière avec file d'attente, envoi au clic + appinstalled,
-        // eventId partagé pour déduplication serveur, sendBeacon fallback, retry
         const banniere = `
 <style>
 #sl-install-banner,
@@ -847,6 +879,14 @@ self.addEventListener('fetch', (e) => {
     var estIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     var osDetecte = estIOS ? 'ios' : (/android/i.test(ua) ? 'android' : 'pc');
 
+    // NOUVEAU : détection de la langue
+    var langueDetectee = 'fr';
+    try {
+        var langBrut = navigator.language || (navigator.languages && navigator.languages[0]) || 'fr';
+        langueDetectee = String(langBrut).toLowerCase().split('-')[0].split(',')[0].split(';')[0];
+        if (!/^[a-z]{2,3}$/.test(langueDetectee)) langueDetectee = 'fr';
+    } catch (e) { langueDetectee = 'fr'; }
+
     var deferredPrompt = null;
     var envoiEffectue = false;
     var eventIdPartage = null;
@@ -912,7 +952,12 @@ self.addEventListener('fetch', (e) => {
 
     window.addEventListener('pagehide', function() {
         if (envoiEffectue || !eventIdPartage) return;
-        envoyerStat({ id: ID_PROJET, os: osDetecte, eventId: eventIdPartage }, { beacon: true });
+        envoyerStat({
+            id: ID_PROJET,
+            os: osDetecte,
+            langue: langueDetectee,
+            eventId: eventIdPartage
+        }, { beacon: true });
     });
 
     function montrerBanniere() { banner.classList.add('show'); }
@@ -929,9 +974,13 @@ self.addEventListener('fetch', (e) => {
     window.addEventListener('appinstalled', function(){
         deferredPrompt = null;
         cacherBanniere();
-        // 2e envoi avec le MÊME eventId → dédupliqué côté serveur
         if (eventIdPartage) {
-            envoyerStat({ id: ID_PROJET, os: osDetecte, eventId: eventIdPartage });
+            envoyerStat({
+                id: ID_PROJET,
+                os: osDetecte,
+                langue: langueDetectee,
+                eventId: eventIdPartage
+            });
         }
     });
 
@@ -944,12 +993,15 @@ self.addEventListener('fetch', (e) => {
     document.getElementById('sl-btn-cancel').addEventListener('click', cacherBanniere);
 
     document.getElementById('sl-btn-install').addEventListener('click', function(){
-        // ENVOI IMMÉDIAT — couvre iOS, Firefox, et tous les cas où
-        // appinstalled ne se déclenche pas
         if (!envoiEffectue && ID_PROJET) {
             envoiEffectue = true;
             eventIdPartage = nouvelEventId();
-            envoyerStat({ id: ID_PROJET, os: osDetecte, eventId: eventIdPartage });
+            envoyerStat({
+                id: ID_PROJET,
+                os: osDetecte,
+                langue: langueDetectee,
+                eventId: eventIdPartage
+            });
         }
 
         if (estIOS) { ouvrirFeuille(); return; }
@@ -1014,7 +1066,6 @@ self.addEventListener('fetch', (e) => {
 
                 const linkManifeste = '<meta charset="UTF-8">\n' + scriptManifeste + '\n' + appleIconTag;
                 let banniereFinale = banniere.split('@@RACINE@@').join(racineRel);
-                // Injection de l'ID projet dans la bannière
                 banniereFinale = banniereFinale.split('@@ID_PROJET@@').join(idProjet);
 
                 contenuFinal = contenuFinal.replace(/<meta charset="UTF-8">/gi, '');
@@ -1073,11 +1124,9 @@ self.addEventListener('fetch', (e) => {
         }
     }
 
-    // ✅ MODIFIÉ : garde-fou + id explicite
     async function onOkClick() {
         if (_zipEnCours) return;
 
-        // GARDE-FOU : id obligatoire
         if (!projetIdCourant) {
             console.error('[Finaliser] projetIdCourant null — rechargement...');
             if (typeof window._authUser !== 'undefined') {
