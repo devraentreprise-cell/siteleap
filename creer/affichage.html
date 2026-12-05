@@ -9,6 +9,8 @@
 
     <p class="state-intro">Choisissez comment votre site s'affiche sur le téléphone.</p>
 
+    <p class="state-warning">Le mode plein écran immersif n'est pas pris en charge par iOS.</p>
+
     <div class="dm-phone-wrap">
         <div class="dm-phone" id="dmPhone">
             <div class="dm-titlebar" id="dmTitlebar">
@@ -139,10 +141,25 @@
 #create-sheet-container #affichage .state-intro {
     font-size: 0.88rem;
     color: rgba(255, 255, 255, 0.72);
-    margin: 2px 0 12px;
+    margin: 2px 0 6px;
     line-height: 1.5;
     text-align: center;
     flex-shrink: 0;
+}
+
+/* ============================================
+   AVERTISSEMENT iOS (petit, une ligne, pas de troncature)
+   ============================================ */
+#create-sheet-container #affichage .state-warning {
+    font-size: 0.7rem;
+    color: rgba(255, 255, 255, 0.5);
+    margin: 0 0 6px;
+    line-height: 1.35;
+    text-align: center;
+    flex-shrink: 0;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
 }
 
 /* ============================================
