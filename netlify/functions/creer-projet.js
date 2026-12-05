@@ -3,7 +3,7 @@
 // Crée un projet « en_attente » (limite : 1 en attente max)
 // Applique les valeurs par défaut du manifeste
 // N'inclut PAS start_url ni scope dans le manifeste stocké
-// Initialise stats avec les 7 jours + les 3 OS + pays
+// Initialise stats avec les 7 jours + les 3 OS + pays + langues
 // Écrit sous <cleEmail>/<id> et sous <id>
 // ==========================================
 
@@ -235,7 +235,8 @@ export async function handler(event, context) {
                     samedi:   { installs: 0 },
                     dimanche: { installs: 0 }
                 },
-                pays: {}
+                pays: {},
+                langues: {}
             }
         };
 
