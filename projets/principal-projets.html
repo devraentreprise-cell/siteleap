@@ -69,6 +69,109 @@
 
 </div>
 
+<!-- ══════════════════════════════════════════════════════════════ -->
+<!-- MENU CONTEXTUEL (appui long sur un projet)                     -->
+<!-- ══════════════════════════════════════════════════════════════ -->
+<div class="ctx-menu" id="ctxMenu" role="menu" aria-hidden="true">
+    <div class="ctx-arrow"></div>
+    <button type="button" class="ctx-item" data-action="rename">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 7V4h16v3"/>
+            <path d="M9 20h6"/>
+            <path d="M12 4v16"/>
+        </svg>
+        Renommer
+    </button>
+    <div class="ctx-sep"></div>
+    <button type="button" class="ctx-item" data-action="update">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 20h9"/>
+            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+        </svg>
+        Mettre à jour
+    </button>
+    <div class="ctx-sep"></div>
+    <button type="button" class="ctx-item danger" data-action="delete">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"/>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+        </svg>
+        Supprimer
+    </button>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════ -->
+<!-- SHEET : RENOMMER                                               -->
+<!-- ══════════════════════════════════════════════════════════════ -->
+<div class="pp-sheet-overlay" id="renameOverlay"></div>
+<div class="pp-sheet" id="renameSheet" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="pp-sheet-handle-wrap" data-drag="rename">
+        <div class="pp-sheet-handle"></div>
+    </div>
+    <h2 class="pp-sheet-title">Renommer le projet</h2>
+    <p class="pp-sheet-sub">Choisissez un nouveau nom pour votre projet.</p>
+    <label class="pp-sheet-label" for="renameInput">Nouveau nom</label>
+    <input type="text" id="renameInput" class="pp-sheet-input" placeholder="Entrez le nouveau nom" autocomplete="off" autocapitalize="sentences" maxlength="60">
+    <div class="pp-sheet-actions" style="margin-top: 22px;">
+        <button type="button" class="pp-btn pp-btn-cancel" id="renameBtnCancel">Annuler</button>
+        <button type="button" class="pp-btn pp-btn-primary" id="renameBtnConfirm" disabled>Valider</button>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════ -->
+<!-- SHEET : METTRE À JOUR (message explicatif)                     -->
+<!-- ══════════════════════════════════════════════════════════════ -->
+<div class="pp-sheet-overlay" id="updateOverlay"></div>
+<div class="pp-sheet" id="updateSheet" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="pp-sheet-handle-wrap" data-drag="update">
+        <div class="pp-sheet-handle"></div>
+    </div>
+    <h2 class="pp-sheet-title">Mettre à jour un projet</h2>
+    <p class="pp-sheet-sub">
+        Pour mettre à jour un projet, rendez-vous dans la partie « Créer » et remplissez toutes les informations comme pour un nouveau projet.
+    </p>
+    <p class="pp-sheet-sub" style="margin-top: -6px;">
+        Une fois terminé, cliquez sur « Valider et continuer ». Une fenêtre s'ouvrira alors pour vous permettre de sélectionner le projet que vous souhaitez mettre à jour.
+    </p>
+    <div class="pp-sheet-actions" style="margin-top: 8px;">
+        <button type="button" class="pp-btn pp-btn-primary" id="updateBtnOk">OK</button>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════ -->
+<!-- SHEET : SUPPRIMER (confirmation)                               -->
+<!-- ══════════════════════════════════════════════════════════════ -->
+<div class="pp-sheet-overlay" id="deleteOverlay"></div>
+<div class="pp-sheet" id="deleteSheet" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="pp-sheet-handle-wrap" data-drag="delete">
+        <div class="pp-sheet-handle"></div>
+    </div>
+
+    <div class="pp-delete-card">
+        <div class="pp-delete-img" id="deleteProjectImg"></div>
+        <div class="pp-delete-info">
+            <div class="pp-delete-nom" id="deleteProjectNom">—</div>
+            <div class="pp-delete-meta">
+                <span class="formule-badge" id="deleteProjectFormule">—</span>
+                <span class="projet-statut" id="deleteProjectStatut"><span class="dot"></span><span class="statut-text">—</span></span>
+            </div>
+            <div class="pp-delete-date" id="deleteProjectDate">—</div>
+        </div>
+    </div>
+
+    <h2 class="pp-sheet-title">Supprimer ce projet ?</h2>
+    <p class="pp-sheet-sub">Vérifiez bien avant de confirmer.</p>
+
+    <div class="pp-delete-warning">
+        Cette action est définitive et irréversible.
+    </div>
+
+    <div class="pp-sheet-actions">
+        <button type="button" class="pp-btn pp-btn-cancel" id="deleteBtnCancel">Annuler</button>
+        <button type="button" class="pp-btn pp-btn-danger" id="deleteBtnConfirm">Confirmer</button>
+    </div>
+</div>
+
 <style>
 #principal-projets-container,
 #principal-projets-container *,
@@ -292,18 +395,26 @@
     padding: 12px 16px;
     background: #ffffff;
     border: none;
+    border-left: 4px solid transparent;
     border-bottom: 1px solid #f1f5f9;
     text-align: left;
     color: var(--ink);
     cursor: pointer;
-    transition: background-color .2s ease;
+    transition: background-color .15s ease, border-left-color .15s ease;
     -webkit-appearance: none;
     appearance: none;
     outline: none;
+    position: relative;
+    z-index: 2;
 }
 #principal-projets-container .projet-item:last-child { border-bottom: none; }
 #principal-projets-container .projet-item:hover { background-color: #f8fafc; }
-#principal-projets-container .projet-item:active { background-color: #f1f5f9; }
+#principal-projets-container .projet-item.pressed {
+    background-color: #d1fae5;
+    border-left-color: #10b981;
+    transition: background-color .05s ease, border-left-color .05s ease;
+    box-shadow: inset 0 0 0 1px rgba(16,185,129,.25);
+}
 
 #principal-projets-container .projet-avatar {
     flex-shrink: 0;
@@ -571,6 +682,253 @@
     color: var(--muted);
     border: 1px solid #e2e8f0;
 }
+
+/* ══════════════════════════════════════════════════════════════
+   MENU CONTEXTUEL
+   ══════════════════════════════════════════════════════════════ */
+.ctx-menu {
+    position: fixed;
+    z-index: 10060;
+    min-width: 210px;
+    background: #ffffff;
+    border-radius: 14px;
+    box-shadow: 0 16px 40px -8px rgba(15,23,42,.35), 0 4px 12px -4px rgba(15,23,42,.2);
+    border: 1px solid rgba(226,232,240,.9);
+    padding: 6px;
+    opacity: 0;
+    transform: scale(.85);
+    transform-origin: top left;
+    pointer-events: none;
+    transition: opacity .16s ease, transform .16s cubic-bezier(.22,1,.36,1);
+    overflow: visible;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+.ctx-menu.visible { opacity: 1; transform: scale(1); pointer-events: auto; }
+.ctx-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 14px;
+    background: transparent;
+    border: none;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-align: left;
+    color: #0b1220;
+    cursor: pointer;
+    transition: background-color .12s ease;
+}
+.ctx-item:active { background-color: #f1f5f9; }
+.ctx-item svg {
+    width: 18px; height: 18px;
+    flex-shrink: 0;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.ctx-item.danger { color: #ef4444; }
+.ctx-item.danger:active { background-color: #fef2f2; }
+.ctx-sep { height: 1px; background: #f1f5f9; margin: 4px 8px; }
+
+.ctx-arrow {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    background: #ffffff;
+    border: 1px solid rgba(226,232,240,.9);
+    transform: rotate(45deg);
+    z-index: -1;
+}
+.ctx-menu.arrow-top .ctx-arrow {
+    top: -7px;
+    left: var(--arrow-left, 20px);
+    border-right: none;
+    border-bottom: none;
+}
+.ctx-menu.arrow-bottom .ctx-arrow {
+    bottom: -7px;
+    left: var(--arrow-left, 20px);
+    border-left: none;
+    border-top: none;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   BOTTOM SHEETS (renommer / mettre à jour / supprimer)
+   ══════════════════════════════════════════════════════════════ */
+.pp-sheet-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10070;
+    background: rgba(15,23,42,.55);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .28s ease;
+}
+.pp-sheet-overlay.visible { opacity: 1; pointer-events: auto; }
+
+.pp-sheet {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 10080;
+    background: #ffffff;
+    border-radius: 24px 24px 0 0;
+    padding: 14px 22px calc(24px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -20px 45px -15px rgba(15,23,42,.35);
+    transform: translateY(105%);
+    transition: transform .32s cubic-bezier(.22,1,.36,1);
+    will-change: transform;
+    max-height: 88dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #0b1220;
+}
+.pp-sheet.visible { transform: translateY(0); }
+.pp-sheet.dragging { transition: none; }
+
+.pp-sheet-handle-wrap {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    padding: 0 0 12px 0;
+    margin: -4px 0 0 0;
+}
+.pp-sheet-handle {
+    width: 40px;
+    height: 4px;
+    background: #cbd5e1;
+    border-radius: 2px;
+    margin: 0 auto;
+}
+
+.pp-sheet-title {
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: #0b1220;
+    letter-spacing: -0.025em;
+    line-height: 1.3;
+    margin-bottom: 10px;
+}
+.pp-sheet-sub {
+    font-size: 0.88rem;
+    color: #64748b;
+    line-height: 1.6;
+    margin-bottom: 16px;
+}
+.pp-sheet-label {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #64748b;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+}
+.pp-sheet-input {
+    width: 100%;
+    padding: 14px 16px;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 12px;
+    background: #f8fafc;
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 500;
+    color: #0b1220;
+    outline: none;
+    transition: border-color .15s ease, background-color .15s ease;
+}
+.pp-sheet-input:focus { border-color: #10b981; background: #ffffff; }
+
+.pp-sheet-actions {
+    display: flex;
+    gap: 10px;
+}
+.pp-btn {
+    flex: 1;
+    padding: 15px 12px;
+    border-radius: 13px;
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    border: none;
+    transition: transform .15s ease, opacity .15s ease;
+}
+.pp-btn:active { transform: scale(.97); }
+.pp-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.pp-btn-cancel { background: #f1f5f9; color: #0b1220; }
+.pp-btn-primary {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: #ffffff;
+    box-shadow: 0 12px 24px -10px rgba(16,185,129,.7);
+}
+.pp-btn-danger {
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+    color: #ffffff;
+    box-shadow: 0 12px 24px -10px rgba(239,68,68,.7);
+}
+
+/* ── Récap suppression ── */
+.pp-delete-card {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    padding: 14px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    margin-bottom: 18px;
+}
+.pp-delete-img {
+    flex-shrink: 0;
+    width: 88px;
+    height: 88px;
+    border-radius: 18px;
+    overflow: hidden;
+    background: #e2e8f0;
+    box-shadow: 0 4px 12px -4px rgba(15,23,42,.15);
+}
+.pp-delete-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pp-delete-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.pp-delete-nom {
+    font-size: 1.02rem;
+    font-weight: 800;
+    color: #0b1220;
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+    word-break: break-word;
+}
+.pp-delete-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+}
+.pp-delete-meta .formule-badge { font-size: 0.6rem; padding: 3px 8px; }
+.pp-delete-meta .projet-statut { font-size: 0.74rem; }
+.pp-delete-date {
+    font-size: 0.76rem;
+    font-weight: 500;
+    color: #94a3b8;
+    white-space: nowrap;
+}
+.pp-delete-warning {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #b91c1c;
+    background: #fef2f2;
+    padding: 12px 14px;
+    border-radius: 12px;
+    text-align: center;
+    line-height: 1.45;
+    margin-bottom: 18px;
+}
 </style>
 
 <script>
@@ -707,6 +1065,13 @@
         if (el) el.textContent = String(tousLesProjets.length);
     }
 
+    function trouverProjet(id) {
+        return tousLesProjets.find(p => String(p.id || p.nom) === String(id)) || null;
+    }
+
+    /* ══════════════════════════════════════════════════════════════
+       RENDU DE LA LISTE
+       ══════════════════════════════════════════════════════════════ */
     function afficherListe(projets) {
         const c = $('projetsConteneur');
         if (!c) return;
@@ -747,11 +1112,559 @@
         html += '</div>';
         c.innerHTML = html;
 
-        c.querySelectorAll('.projet-item').forEach(btn => {
-            btn.addEventListener('click', () => ouvrirProjet(btn.dataset.id));
+        c.querySelectorAll('.projet-item').forEach(item => {
+            brancherAppuiLong(item);
         });
     }
 
+    /* ══════════════════════════════════════════════════════════════
+       MENU CONTEXTUEL
+       ══════════════════════════════════════════════════════════════ */
+    const ctxMenu = $('ctxMenu');
+    let menuOuvert = false;
+    let projetActifId = null;
+    let ligneMaintenue = null;
+    let timerAppuiLong = null;
+    let appuiEnCours = false;
+    let pointAppui = { x: 0, y: 0 };
+    const DUREE_APPUI_LONG = 500;
+
+    function retirerColorationLigne() {
+        if (ligneMaintenue) {
+            ligneMaintenue.classList.remove('pressed');
+            ligneMaintenue = null;
+        }
+    }
+
+    function ouvrirMenu(x, y, projetId, ligneEl) {
+        projetActifId = projetId;
+        ligneMaintenue = ligneEl;
+
+        ctxMenu.classList.remove('visible', 'arrow-top', 'arrow-bottom');
+        ctxMenu.setAttribute('aria-hidden', 'false');
+
+        ctxMenu.style.visibility = 'hidden';
+        ctxMenu.style.left = '0px';
+        ctxMenu.style.top = '0px';
+        ctxMenu.style.display = 'block';
+
+        const rect = ctxMenu.getBoundingClientRect();
+        const menuW = rect.width;
+        const menuH = rect.height;
+        const marge = 12;
+        const ecartDoigt = 14;
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+
+        let top = y + ecartDoigt;
+        let arrowEnHaut = true;
+        if (top + menuH + marge > vh) {
+            top = y - menuH - ecartDoigt;
+            arrowEnHaut = false;
+        }
+        if (top < marge) top = marge;
+
+        let left = x - (menuW / 2);
+        if (left < marge) left = marge;
+        if (left + menuW + marge > vw) left = vw - menuW - marge;
+
+        let arrowLeft = x - left - 7;
+        if (arrowLeft < 16) arrowLeft = 16;
+        if (arrowLeft > menuW - 30) arrowLeft = menuW - 30;
+
+        ctxMenu.style.left = left + 'px';
+        ctxMenu.style.top = top + 'px';
+        ctxMenu.style.setProperty('--arrow-left', arrowLeft + 'px');
+        ctxMenu.style.visibility = '';
+
+        if (arrowEnHaut) {
+            ctxMenu.classList.add('arrow-top');
+            ctxMenu.style.transformOrigin = arrowLeft + 'px 0px';
+        } else {
+            ctxMenu.classList.add('arrow-bottom');
+            ctxMenu.style.transformOrigin = arrowLeft + 'px 100%';
+        }
+
+        requestAnimationFrame(() => {
+            ctxMenu.classList.add('visible');
+        });
+        menuOuvert = true;
+    }
+
+    function fermerMenu() {
+        if (!menuOuvert) return;
+        ctxMenu.classList.remove('visible');
+        menuOuvert = false;
+        projetActifId = null;
+        setTimeout(() => {
+            if (!menuOuvert) {
+                ctxMenu.setAttribute('aria-hidden', 'true');
+                ctxMenu.classList.remove('arrow-top', 'arrow-bottom');
+                retirerColorationLigne();
+            }
+        }, 220);
+    }
+
+    document.addEventListener('touchstart', function(e) {
+        if (!menuOuvert) return;
+        if (ctxMenu.contains(e.target)) return;
+        if (e.target.closest && e.target.closest('.projet-item')) return;
+        fermerMenu();
+    }, { passive: true });
+    document.addEventListener('mousedown', function(e) {
+        if (!menuOuvert) return;
+        if (ctxMenu.contains(e.target)) return;
+        if (e.target.closest && e.target.closest('.projet-item')) return;
+        fermerMenu();
+    });
+
+    ctxMenu.querySelectorAll('.ctx-item').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const action = btn.dataset.action;
+            const id = projetActifId;
+            fermerMenu();
+            setTimeout(() => {
+                if (action === 'rename') ouvrirSheetRenommer(id);
+                else if (action === 'update') ouvrirSheetMettreAJour();
+                else if (action === 'delete') ouvrirSheetSuppression(id);
+            }, 220);
+        });
+    });
+
+    /* ══════════════════════════════════════════════════════════════
+       GESTION GÉNÉRIQUE DES SHEETS : drag-down + bouton retour
+       ══════════════════════════════════════════════════════════════ */
+    const sheetState = {};
+
+    function enregistrerSheet(name, el, overlayEl, fermerFn) {
+        sheetState[name] = { el, overlay: overlayEl, fermer: fermerFn };
+
+        const handle = el.querySelector('[data-drag="' + name + '"]');
+        if (handle) {
+            let startY = 0, dragging = false, delta = 0;
+            function onStart(e) {
+                startY = e.touches ? e.touches[0].clientY : e.clientY;
+                dragging = true;
+                delta = 0;
+                el.classList.add('dragging');
+                document.addEventListener('touchmove', onMove, { passive: false });
+                document.addEventListener('touchend', onEnd);
+                document.addEventListener('mousemove', onMove);
+                document.addEventListener('mouseup', onEnd);
+            }
+            function onMove(e) {
+                if (!dragging) return;
+                const y = e.touches ? e.touches[0].clientY : e.clientY;
+                delta = Math.max(0, y - startY);
+                el.style.transform = 'translateY(' + delta + 'px)';
+                if (e.cancelable) e.preventDefault();
+            }
+            function onEnd() {
+                if (!dragging) return;
+                dragging = false;
+                el.classList.remove('dragging');
+                el.style.transform = '';
+                if (delta > 80) fermerFn();
+                document.removeEventListener('touchmove', onMove);
+                document.removeEventListener('touchend', onEnd);
+                document.removeEventListener('mousemove', onMove);
+                document.removeEventListener('mouseup', onEnd);
+            }
+            handle.addEventListener('touchstart', onStart, { passive: true });
+            handle.addEventListener('mousedown', onStart);
+        }
+    }
+
+    function uneSheetEstOuverte() {
+        return Object.keys(sheetState).some(k => sheetState[k].el.classList.contains('visible'));
+    }
+
+    function fermerToutesLesSheets() {
+        Object.keys(sheetState).forEach(k => {
+            if (sheetState[k].el.classList.contains('visible')) {
+                sheetState[k].fermer();
+            }
+        });
+    }
+
+    let sentinelActif = false;
+    let _ignoreProchainPopstate = false;
+
+    function pousserSentinel() {
+        if (sentinelActif) return;
+        try {
+            history.pushState({ ppSheet: true }, '', window.location.href);
+            sentinelActif = true;
+        } catch (e) {}
+    }
+
+    function retirerSentinel() {
+        if (!sentinelActif) return;
+        sentinelActif = false;
+        _ignoreProchainPopstate = true;
+        try { history.back(); } catch (e) { _ignoreProchainPopstate = false; }
+    }
+
+    window.addEventListener('popstate', function() {
+        if (_ignoreProchainPopstate) {
+            _ignoreProchainPopstate = false;
+            return;
+        }
+        if (uneSheetEstOuverte()) {
+            fermerToutesLesSheets();
+            sentinelActif = false;
+        }
+    });
+
+    /* ══════════════════════════════════════════════════════════════
+       NOTIFICATIONS LOCALES (fallback si showNotification absent)
+       ══════════════════════════════════════════════════════════════ */
+    function notifier(message, type) {
+        if (typeof window.showNotification === 'function') {
+            window.showNotification(message, type || 'error');
+        } else {
+            alert(message);
+        }
+    }
+
+    /* ══════════════════════════════════════════════════════════════
+       SHEET : RENOMMER
+       ══════════════════════════════════════════════════════════════ */
+    const renameOverlay = $('renameOverlay');
+    const renameSheet = $('renameSheet');
+    const renameInput = $('renameInput');
+    const renameBtnCancel = $('renameBtnCancel');
+    const renameBtnConfirm = $('renameBtnConfirm');
+
+    let projetARenommer = null;
+    let renommageEnCours = false;
+
+    function mettreAJourValidationRenommer() {
+        renameBtnConfirm.disabled = renommageEnCours || renameInput.value.trim().length === 0;
+    }
+
+    function ouvrirSheetRenommer(id) {
+        const projet = trouverProjet(id);
+        if (!projet) return;
+        projetARenommer = projet;
+        renommageEnCours = false;
+
+        renameInput.value = projet.nom || '';
+        mettreAJourValidationRenommer();
+        renameBtnConfirm.textContent = 'Valider';
+
+        renameOverlay.classList.add('visible');
+        renameSheet.classList.add('visible');
+        renameSheet.setAttribute('aria-hidden', 'false');
+        pousserSentinel();
+
+        setTimeout(() => {
+            try {
+                renameInput.focus();
+                renameInput.setSelectionRange(renameInput.value.length, renameInput.value.length);
+            } catch (e) {}
+        }, 320);
+    }
+
+    function fermerSheetRenommer() {
+        if (!renameSheet.classList.contains('visible')) return;
+        renameOverlay.classList.remove('visible');
+        renameSheet.classList.remove('visible');
+        renameSheet.setAttribute('aria-hidden', 'true');
+        projetARenommer = null;
+        renommageEnCours = false;
+        renameBtnConfirm.textContent = 'Valider';
+        try { renameInput.blur(); } catch (e) {}
+        retirerSentinel();
+    }
+
+    renameOverlay.addEventListener('click', function() {
+        if (!renommageEnCours) fermerSheetRenommer();
+    });
+    renameBtnCancel.addEventListener('click', function() {
+        if (!renommageEnCours) fermerSheetRenommer();
+    });
+    renameInput.addEventListener('input', mettreAJourValidationRenommer);
+
+    renameBtnConfirm.addEventListener('click', async function() {
+        if (renommageEnCours) return;
+        if (!projetARenommer) return;
+
+        const id = projetARenommer.id || projetARenommer.nom;
+        const nouveauNom = renameInput.value.trim();
+        if (!nouveauNom) return;
+
+        if (!window._authUser || !window._authUser.email) {
+            notifier("Connexion Google requise.", 'error');
+            return;
+        }
+
+        renommageEnCours = true;
+        renameBtnConfirm.disabled = true;
+        renameBtnConfirm.textContent = 'Enregistrement...';
+
+        try {
+            const jeton = await window._authUser.getIdToken();
+            const rep = await fetch('/.netlify/functions/renommer-projet', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    jeton: jeton,
+                    projetId: id,
+                    nouveauNom: nouveauNom
+                })
+            });
+            const resultat = await rep.json();
+
+            if (!resultat || !resultat.success) {
+                notifier((resultat && resultat.message) ? resultat.message : 'Échec du renommage.', 'error');
+                renommageEnCours = false;
+                mettreAJourValidationRenommer();
+                renameBtnConfirm.textContent = 'Valider';
+                return;
+            }
+
+            // Succès : on met à jour la mémoire locale
+            const projet = trouverProjet(id);
+            if (projet) projet.nom = nouveauNom;
+
+            if (window._cacheProjetsModule && Array.isArray(window._cacheProjetsModule.projets)) {
+                const pCache = window._cacheProjetsModule.projets.find(function (p) {
+                    return String(p.id || p.nom) === String(id);
+                });
+                if (pCache) pCache.nom = nouveauNom;
+            }
+
+            notifier('Projet renommé avec succès.', 'success');
+            fermerSheetRenommer();
+
+            // Rafraîchir la liste affichée
+            majCompteur();
+            afficherListe(tousLesProjets);
+
+        } catch (e) {
+            console.error('[Renommer] Erreur réseau :', e);
+            notifier('Erreur de connexion avec le serveur.', 'error');
+            renommageEnCours = false;
+            mettreAJourValidationRenommer();
+            renameBtnConfirm.textContent = 'Valider';
+        }
+    });
+
+    enregistrerSheet('rename', renameSheet, renameOverlay, fermerSheetRenommer);
+
+    /* ══════════════════════════════════════════════════════════════
+       SHEET : METTRE À JOUR (message explicatif, aucun appel réseau)
+       ══════════════════════════════════════════════════════════════ */
+    const updateOverlay = $('updateOverlay');
+    const updateSheet = $('updateSheet');
+    const updateBtnOk = $('updateBtnOk');
+
+    function ouvrirSheetMettreAJour() {
+        updateOverlay.classList.add('visible');
+        updateSheet.classList.add('visible');
+        updateSheet.setAttribute('aria-hidden', 'false');
+        pousserSentinel();
+    }
+
+    function fermerSheetMettreAJour() {
+        if (!updateSheet.classList.contains('visible')) return;
+        updateOverlay.classList.remove('visible');
+        updateSheet.classList.remove('visible');
+        updateSheet.setAttribute('aria-hidden', 'true');
+        retirerSentinel();
+    }
+
+    updateOverlay.addEventListener('click', fermerSheetMettreAJour);
+    updateBtnOk.addEventListener('click', fermerSheetMettreAJour);
+
+    enregistrerSheet('update', updateSheet, updateOverlay, fermerSheetMettreAJour);
+
+    /* ══════════════════════════════════════════════════════════════
+       SHEET : SUPPRIMER
+       ══════════════════════════════════════════════════════════════ */
+    const deleteOverlay = $('deleteOverlay');
+    const deleteSheet = $('deleteSheet');
+    const deleteProjectImg = $('deleteProjectImg');
+    const deleteProjectNom = $('deleteProjectNom');
+    const deleteProjectFormule = $('deleteProjectFormule');
+    const deleteProjectStatut = $('deleteProjectStatut');
+    const deleteProjectDate = $('deleteProjectDate');
+    const deleteBtnCancel = $('deleteBtnCancel');
+    const deleteBtnConfirm = $('deleteBtnConfirm');
+
+    let projetASupprimer = null;
+    let suppressionEnCours = false;
+
+    function ouvrirSheetSuppression(id) {
+        const projet = trouverProjet(id);
+        if (!projet) return;
+        projetASupprimer = projet;
+        suppressionEnCours = false;
+
+        deleteProjectImg.innerHTML = projet.imageUrl
+            ? '<img src="' + echapper(projet.imageUrl) + '" alt="">'
+            : '';
+
+        deleteProjectNom.textContent = projet.nom || 'Sans nom';
+
+        const fi = formuleInfo(projet.formule);
+        deleteProjectFormule.textContent = fi.label;
+        deleteProjectFormule.className = 'formule-badge ' + fi.cls;
+
+        const st = statutInfo(projet.statut);
+        deleteProjectStatut.className = 'projet-statut ' + st.cls;
+        deleteProjectStatut.innerHTML = '<span class="dot"></span><span class="statut-text">' + st.label + '</span>';
+
+        deleteProjectDate.textContent = formatDate(projet.creeLe || projet.date) || '—';
+
+        deleteBtnConfirm.textContent = 'Confirmer';
+        deleteBtnConfirm.disabled = false;
+        deleteBtnCancel.disabled = false;
+
+        deleteOverlay.classList.add('visible');
+        deleteSheet.classList.add('visible');
+        deleteSheet.setAttribute('aria-hidden', 'false');
+        pousserSentinel();
+    }
+
+    function fermerSheetSuppression() {
+        if (!deleteSheet.classList.contains('visible')) return;
+        if (suppressionEnCours) return;
+        deleteOverlay.classList.remove('visible');
+        deleteSheet.classList.remove('visible');
+        deleteSheet.setAttribute('aria-hidden', 'true');
+        projetASupprimer = null;
+        retirerSentinel();
+    }
+
+    deleteOverlay.addEventListener('click', fermerSheetSuppression);
+    deleteBtnCancel.addEventListener('click', fermerSheetSuppression);
+
+    deleteBtnConfirm.addEventListener('click', async function() {
+        if (suppressionEnCours) return;
+        if (!projetASupprimer) return;
+
+        const id = projetASupprimer.id || projetASupprimer.nom;
+
+        if (!window._authUser || !window._authUser.email) {
+            notifier("Connexion Google requise.", 'error');
+            return;
+        }
+
+        suppressionEnCours = true;
+        deleteBtnConfirm.disabled = true;
+        deleteBtnCancel.disabled = true;
+        deleteBtnConfirm.textContent = 'Suppression...';
+
+        try {
+            const jeton = await window._authUser.getIdToken();
+            const rep = await fetch('/.netlify/functions/supprimer-projet', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    jeton: jeton,
+                    projetId: id
+                })
+            });
+            const resultat = await rep.json();
+
+            if (!resultat || !resultat.success) {
+                notifier((resultat && resultat.message) ? resultat.message : 'Échec de la suppression.', 'error');
+                suppressionEnCours = false;
+                deleteBtnConfirm.disabled = false;
+                deleteBtnCancel.disabled = false;
+                deleteBtnConfirm.textContent = 'Confirmer';
+                return;
+            }
+
+            // Succès : retirer le projet de la mémoire locale + cache global
+            tousLesProjets = tousLesProjets.filter(function (p) {
+                return String(p.id || p.nom) !== String(id);
+            });
+            if (window._cacheProjetsModule && Array.isArray(window._cacheProjetsModule.projets)) {
+                window._cacheProjetsModule.projets = window._cacheProjetsModule.projets.filter(function (p) {
+                    return String(p.id || p.nom) !== String(id);
+                });
+            }
+
+            suppressionEnCours = false;
+            deleteBtnConfirm.disabled = false;
+            deleteBtnCancel.disabled = false;
+            deleteBtnConfirm.textContent = 'Confirmer';
+
+            fermerSheetSuppression();
+            notifier('Projet supprimé.', 'success');
+
+            majCompteur();
+            if (tousLesProjets.length === 0) afficherVide();
+            else afficherListe(tousLesProjets);
+
+        } catch (e) {
+            console.error('[Supprimer] Erreur réseau :', e);
+            notifier('Erreur de connexion avec le serveur.', 'error');
+            suppressionEnCours = false;
+            deleteBtnConfirm.disabled = false;
+            deleteBtnCancel.disabled = false;
+            deleteBtnConfirm.textContent = 'Confirmer';
+        }
+    });
+
+    enregistrerSheet('delete', deleteSheet, deleteOverlay, fermerSheetSuppression);
+
+    /* ══════════════════════════════════════════════════════════════
+       APPUI LONG SUR UN PROJET
+       ══════════════════════════════════════════════════════════════ */
+    function brancherAppuiLong(item) {
+        const projetId = item.dataset.id;
+
+        function demarrerAppui(e) {
+            if (e.touches && e.touches.length > 1) return;
+            const t = e.touches ? e.touches[0] : e;
+            pointAppui.x = t.clientX;
+            pointAppui.y = t.clientY;
+            appuiEnCours = true;
+            item.classList.add('pressed');
+
+            timerAppuiLong = setTimeout(() => {
+                if (!appuiEnCours) return;
+                appuiEnCours = false;
+                if (navigator.vibrate) {
+                    try { navigator.vibrate(30); } catch (err) {}
+                }
+                ouvrirMenu(pointAppui.x, pointAppui.y, projetId, item);
+            }, DUREE_APPUI_LONG);
+        }
+
+        function annulerAppui() {
+            if (timerAppuiLong) { clearTimeout(timerAppuiLong); timerAppuiLong = null; }
+            if (appuiEnCours) { appuiEnCours = false; item.classList.remove('pressed'); }
+        }
+
+        function deplacerAppui(e) {
+            if (!appuiEnCours) return;
+            const t = e.touches ? e.touches[0] : e;
+            if (Math.abs(t.clientX - pointAppui.x) > 10 || Math.abs(t.clientY - pointAppui.y) > 10) annulerAppui();
+        }
+
+        item.addEventListener('touchstart', demarrerAppui, { passive: true });
+        item.addEventListener('touchmove', deplacerAppui, { passive: true });
+        item.addEventListener('touchend', annulerAppui);
+        item.addEventListener('touchcancel', annulerAppui);
+
+        item.addEventListener('mousedown', function(e) { if (e.button === 0) demarrerAppui(e); });
+        item.addEventListener('mousemove', deplacerAppui);
+        item.addEventListener('mouseup', annulerAppui);
+        item.addEventListener('mouseleave', annulerAppui);
+    }
+
+    document.addEventListener('contextmenu', function(e) {
+        if (e.target.closest && e.target.closest('.projet-item')) e.preventDefault();
+    });
+
+    /* ══════════════════════════════════════════════════════════════
+       CHARGEMENT DES PROJETS
+       ══════════════════════════════════════════════════════════════ */
     async function chargerListeProjets() {
         if (!window._authUser) {
             tousLesProjets = [];
@@ -801,6 +1714,9 @@
         }
     }
 
+    /* ══════════════════════════════════════════════════════════════
+       MODAL PROJET SUSPENDU
+       ══════════════════════════════════════════════════════════════ */
     function afficherModalSuspendu() {
         if (_modalSuspenduVisible) return;
         _modalSuspenduVisible = true;
@@ -842,6 +1758,9 @@
         chargerEcran('stats-projet', projet.id || projet.nom);
     }
 
+    /* ══════════════════════════════════════════════════════════════
+       ÉVÉNEMENTS
+       ══════════════════════════════════════════════════════════════ */
     function brancherEvenements() {
         if (_initialise) return;
         _initialise = true;
@@ -878,6 +1797,9 @@
         }
     }
 
+    /* ══════════════════════════════════════════════════════════════
+       INIT
+       ══════════════════════════════════════════════════════════════ */
     window.init_principalProjets = async function() {
         brancherEvenements();
         injecterUtilisateur();
