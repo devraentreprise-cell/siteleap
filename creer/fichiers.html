@@ -14,6 +14,8 @@
             <label for="srcDossier">Dossier</label>
             <input type="radio" name="sourceType" value="fichier" id="srcFichier">
             <label for="srcFichier">Fichier</label>
+            <input type="radio" name="sourceType" value="github" id="srcGithub">
+            <label for="srcGithub">GitHub</label>
         </div>
         <div id="blocDossier">
             <label class="file-drop">
@@ -35,13 +37,24 @@
                 <div class="file-drop-hint">Un seul fichier HTML</div>
             </label>
         </div>
+        <div id="blocGithub" class="hidden">
+            <div class="github-box">
+                <div class="file-drop-icon-wrap">
+                    <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></svg>
+                </div>
+                <div class="file-drop-text">Importer depuis GitHub</div>
+                <div class="file-drop-hint">Collez le lien d'un dépôt public</div>
+                <input type="url" id="githubLienInput" class="github-field" placeholder="https://github.com/utilisateur/depot" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false">
+                <button type="button" id="githubImportBtn" class="github-btn">Importer</button>
+            </div>
+        </div>
     </div>
 
     <div id="filesLoadingState" class="hidden">
         <div class="import-loading">
             <div class="spinner"></div>
             <p>Importation en cours...</p>
-            <p class="import-loading-hint">Veuillez patienter</p>
+            <p class="import-loading-hint" id="filesLoadingHint">Veuillez patienter</p>
         </div>
     </div>
 
@@ -519,6 +532,106 @@
     font-weight: 450;
 }
 
+/* ---------- ARBORESCENCE ---------- */
+#fichiers .tree-folder {
+    grid-column: 1 / -1;
+    min-width: 0;
+}
+#fichiers .tree-folder-head {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 13px 14px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-radius: 14px;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 0.88rem;
+    font-weight: 700;
+    letter-spacing: -0.005em;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .15s ease, transform .1s ease;
+}
+#fichiers .tree-folder-head:hover { border-color: rgba(52, 211, 153, 0.35); }
+#fichiers .tree-folder-head:active { transform: scale(.99); }
+#fichiers .tree-folder-name {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#fichiers .tree-folder-chevron {
+    width: 18px; height: 18px;
+    flex-shrink: 0;
+    stroke: #6ee7b7; fill: none;
+    stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;
+    transition: transform .2s ease;
+}
+#fichiers .tree-folder.open > .tree-folder-head {
+    border-color: rgba(52, 211, 153, 0.35);
+}
+#fichiers .tree-folder.open > .tree-folder-head .tree-folder-chevron {
+    transform: rotate(180deg);
+}
+#fichiers .tree-children {
+    display: none;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin: 12px 0 4px 10px;
+    padding-left: 12px;
+    border-left: 1px solid rgba(16, 185, 129, 0.25);
+}
+#fichiers .tree-folder.open > .tree-children { display: grid; }
+
+/* ---------- IMPORT GITHUB ---------- */
+#fichiers .github-box {
+    padding: 32px 20px 24px;
+    border: 1.5px dashed rgba(52, 211, 153, 0.45);
+    border-radius: 18px;
+    text-align: center;
+    background: rgba(255, 255, 255, 0.03);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    margin-bottom: 14px;
+}
+#fichiers .github-field {
+    width: 100%;
+    margin-top: 18px;
+    padding: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.4);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color .15s ease;
+}
+#fichiers .github-field:focus { border-color: #34d399; }
+#fichiers .github-field::placeholder { color: rgba(255, 255, 255, 0.4); }
+#fichiers .github-btn {
+    width: 100%;
+    margin-top: 12px;
+    padding: 14px;
+    border: 1px solid rgba(110, 231, 183, 0.45);
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.92) 0%, rgba(5, 150, 105, 0.92) 100%);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 10px 20px -10px rgba(16, 185, 129, 0.6);
+    transition: transform .12s ease;
+}
+#fichiers .github-btn:active { transform: scale(.98); }
+
 #fichiers .hidden { display: none !important; }
 </style>
 
@@ -552,37 +665,126 @@
         return '<svg viewBox="0 0 24 24"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 3h9l5 5v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/></svg>';
     }
 
+    function echapperHtml(s) {
+        return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function comparerNoms(a, b) {
+        return a.localeCompare(b, 'fr', { numeric: true, sensitivity: 'base' });
+    }
+
+    function cheminDuFichier(f) {
+        const rel = (f.webkitRelativePath || '').trim();
+        return rel ? rel : f.name;
+    }
+
+    // Construit l'arbre pour l'affichage uniquement (filesData n'est pas modifié)
+    function construireArbre(files) {
+        const morceaux = files.map(f => cheminDuFichier(f).split('/').filter(Boolean));
+
+        // Le dossier externe n'est caché que si TOUS les fichiers sont dedans
+        let retirer = 0;
+        if (morceaux.length > 0 && morceaux.every(m => m.length >= 2 && m[0] === morceaux[0][0])) {
+            retirer = 1;
+        }
+
+        const racine = { fichiers: [], dossiers: new Map() };
+        files.forEach((f, i) => {
+            const dossiers = morceaux[i].slice(retirer, -1);
+            let noeud = racine;
+            dossiers.forEach(nom => {
+                if (!noeud.dossiers.has(nom)) {
+                    noeud.dossiers.set(nom, { fichiers: [], dossiers: new Map() });
+                }
+                noeud = noeud.dossiers.get(nom);
+            });
+            noeud.fichiers.push(f);
+        });
+        return racine;
+    }
+
+    function creerCarteFichier(f) {
+        const displayName = f.name;
+        const ext = (displayName.split('.').pop() || '').toLowerCase();
+        const extSure = ext.replace(/[^a-z0-9]/g, '');
+        const isImage = /^(png|jpg|jpeg|gif|webp|bmp|svg)$/.test(ext);
+        let thumbContent;
+        if (isImage && f.buffer) {
+            try {
+                const blob = new Blob([f.buffer], { type: f.type || 'image/*' });
+                const url = URL.createObjectURL(blob);
+                galleryBlobUrls.push(url);
+                thumbContent = '<img src="' + url + '" alt="">';
+            } catch (e) { thumbContent = getFileIconSvg(ext); }
+        } else { thumbContent = getFileIconSvg(ext); }
+
+        const el = document.createElement('div');
+        el.className = 'gallery-item';
+        el.innerHTML =
+            '<div class="gallery-thumb">' +
+                thumbContent +
+                (extSure ? '<span class="ext-badge ' + extSure + '">' + extSure.toUpperCase() + '</span>' : '') +
+            '</div>' +
+            '<div class="gallery-item-info">' +
+                '<div class="gallery-item-name" title="' + echapperHtml(displayName) + '">' + echapperHtml(displayName) + '</div>' +
+                '<div class="gallery-item-size">' + formatFileSize(f.buffer ? f.buffer.byteLength : 0) + '</div>' +
+            '</div>';
+        return el;
+    }
+
+    // Remplit un conteneur : d'abord les fichiers, ensuite les dossiers
+    function remplirNoeud(conteneur, noeud) {
+        noeud.fichiers
+            .slice()
+            .sort((a, b) => comparerNoms(a.name, b.name))
+            .forEach(f => conteneur.appendChild(creerCarteFichier(f)));
+
+        Array.from(noeud.dossiers.keys())
+            .sort(comparerNoms)
+            .forEach(nom => conteneur.appendChild(creerDossier(nom, noeud.dossiers.get(nom))));
+    }
+
+    function creerDossier(nom, noeud) {
+        const bloc = document.createElement('div');
+        bloc.className = 'tree-folder';
+
+        const tete = document.createElement('button');
+        tete.type = 'button';
+        tete.className = 'tree-folder-head';
+        tete.setAttribute('aria-expanded', 'false');
+        tete.innerHTML =
+            '<span class="tree-folder-name">' + echapperHtml(nom) + '</span>' +
+            '<svg class="tree-folder-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>';
+
+        const contenu = document.createElement('div');
+        contenu.className = 'tree-children';
+
+        // Le contenu n'est construit qu'à la première ouverture
+        let rempli = false;
+        tete.addEventListener('click', function () {
+            const ouvert = bloc.classList.toggle('open');
+            tete.setAttribute('aria-expanded', ouvert ? 'true' : 'false');
+            if (ouvert && !rempli) {
+                rempli = true;
+                remplirNoeud(contenu, noeud);
+            }
+        });
+
+        bloc.appendChild(tete);
+        bloc.appendChild(contenu);
+        return bloc;
+    }
+
     function renderGallery(containerId, files) {
         const container = document.getElementById(containerId);
         if (!container) return;
         container.innerHTML = '';
-        files.forEach(f => {
-            const displayName = f.name;
-            const ext = (displayName.split('.').pop() || '').toLowerCase();
-            const isImage = /^(png|jpg|jpeg|gif|webp|bmp|svg)$/.test(ext);
-            let thumbContent;
-            if (isImage && f.buffer) {
-                try {
-                    const blob = new Blob([f.buffer], { type: f.type || 'image/*' });
-                    const url = URL.createObjectURL(blob);
-                    galleryBlobUrls.push(url);
-                    thumbContent = '<img src="' + url + '" alt="">';
-                } catch (e) { thumbContent = getFileIconSvg(ext); }
-            } else { thumbContent = getFileIconSvg(ext); }
-
-            const el = document.createElement('div');
-            el.className = 'gallery-item';
-            el.innerHTML =
-                '<div class="gallery-thumb">' +
-                    thumbContent +
-                    (ext ? '<span class="ext-badge ' + ext + '">' + ext.toUpperCase() + '</span>' : '') +
-                '</div>' +
-                '<div class="gallery-item-info">' +
-                    '<div class="gallery-item-name" title="' + displayName + '">' + displayName + '</div>' +
-                    '<div class="gallery-item-size">' + formatFileSize(f.buffer ? f.buffer.byteLength : 0) + '</div>' +
-                '</div>';
-            container.appendChild(el);
-        });
+        remplirNoeud(container, construireArbre(files));
     }
 
     async function refreshFilesScreenUI() {
@@ -600,8 +802,7 @@
             filledState.classList.add('hidden');
             const radio = document.querySelector('input[name="sourceType"][value="' + filesActiveMode + '"]');
             if (radio) radio.checked = true;
-            document.getElementById('blocDossier').classList.toggle('hidden', filesActiveMode !== 'dossier');
-            document.getElementById('blocFichier').classList.toggle('hidden', filesActiveMode !== 'fichier');
+            majBlocsSource();
             return;
         }
 
@@ -664,8 +865,7 @@
     document.querySelectorAll('input[name="sourceType"]').forEach(radio => {
         radio.addEventListener('change', function() {
             filesActiveMode = this.value;
-            document.getElementById('blocDossier').classList.toggle('hidden', filesActiveMode !== 'dossier');
-            document.getElementById('blocFichier').classList.toggle('hidden', filesActiveMode !== 'fichier');
+            majBlocsSource();
         });
     });
 
@@ -725,6 +925,214 @@
                 showNotification('❌ Erreur import fichier : ' + err.message, 'error');
                 await refreshFilesScreenUI();
             }
+        });
+    }
+
+    function majBlocsSource() {
+        document.getElementById('blocDossier').classList.toggle('hidden', filesActiveMode !== 'dossier');
+        document.getElementById('blocFichier').classList.toggle('hidden', filesActiveMode !== 'fichier');
+        document.getElementById('blocGithub').classList.toggle('hidden', filesActiveMode !== 'github');
+    }
+
+    /* ===== IMPORT DEPUIS GITHUB ===== */
+    const GITHUB_TAILLE_MAX_MO = 30;
+    const GITHUB_TELECHARGEMENTS_SIMULTANES = 6;
+
+    const GITHUB_MESSAGES = {
+        lienInvalide: "Ce lien n'est pas un dépôt GitHub valide.",
+        introuvable: "Dépôt introuvable. Vérifiez qu'il est public.",
+        tropVolumineux: "Ce dépôt est trop volumineux pour SiteLeap.",
+        tropDeDemandes: "Trop de demandes pour le moment, réessayez dans quelques minutes.",
+        reseau: "Impossible de joindre GitHub. Vérifiez votre connexion.",
+        vide: "Ce dépôt ne contient aucun fichier.",
+        sansHtml: "Ce dépôt ne contient aucun fichier HTML. Un fichier HTML est obligatoire pour générer l'application.",
+        echecTelechargement: "Certains fichiers du dépôt n'ont pas pu être téléchargés. Réessayez."
+    };
+
+    const TYPES_MIME = {
+        html: 'text/html', htm: 'text/html', css: 'text/css', js: 'text/javascript',
+        json: 'application/json', txt: 'text/plain', xml: 'application/xml',
+        svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
+        gif: 'image/gif', webp: 'image/webp', ico: 'image/x-icon', bmp: 'image/bmp',
+        woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf'
+    };
+
+    let githubEnCours = false;
+
+    function lireLienGithub(texte) {
+        const propre = String(texte || '').trim();
+        const m = propre.match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?(?:\/tree\/([^\/?#]+))?(?:[\/?#].*)?$/);
+        if (!m) return null;
+        return { proprietaire: m[1], depot: m[2], branche: m[3] || null };
+    }
+
+    function encoderCheminGithub(chemin) {
+        return chemin.split('/').map(encodeURIComponent).join('/');
+    }
+
+    function githubLimiteAtteinte(rep) {
+        if (rep.status === 429) return true;
+        if (rep.status === 403) {
+            const restant = rep.headers.get('x-ratelimit-remaining');
+            return restant === '0' || restant === null;
+        }
+        return false;
+    }
+
+    function typeMimeDepuisNom(nom) {
+        const ext = (String(nom).split('.').pop() || '').toLowerCase();
+        return TYPES_MIME[ext] || '';
+    }
+
+    function majProgressionImport(texte) {
+        const el = document.getElementById('filesLoadingHint');
+        if (el) el.textContent = texte;
+    }
+
+    async function telechargerFichierGithub(urlBase, chemin) {
+        try {
+            const rep = await fetch(urlBase + encoderCheminGithub(chemin));
+            if (rep.status === 429) return { ok: false, limite: true };
+            if (!rep.ok) return { ok: false, limite: false };
+            return { ok: true, limite: false, buffer: await rep.arrayBuffer() };
+        } catch (e) {
+            return { ok: false, limite: false };
+        }
+    }
+
+    async function importerDepuisGithub() {
+        if (githubEnCours) return;
+
+        const champ = document.getElementById('githubLienInput');
+        const lien = lireLienGithub(champ ? champ.value : '');
+        if (!lien) {
+            showNotification(GITHUB_MESSAGES.lienInvalide, 'error');
+            return;
+        }
+
+        githubEnCours = true;
+        await showFilesLoading();
+        majProgressionImport('Vérification du dépôt...');
+
+        const echec = async function(message) {
+            showNotification(message, 'error');
+            await refreshFilesScreenUI();
+        };
+
+        try {
+            // ÉTAPE 1 : le dépôt existe-t-il ? quelle est sa branche par défaut ?
+            let repInfos;
+            try {
+                repInfos = await fetch('https://api.github.com/repos/' + lien.proprietaire + '/' + lien.depot);
+            } catch (e) {
+                await echec(GITHUB_MESSAGES.reseau);
+                return;
+            }
+            if (githubLimiteAtteinte(repInfos)) { await echec(GITHUB_MESSAGES.tropDeDemandes); return; }
+            if (repInfos.status === 404) { await echec(GITHUB_MESSAGES.introuvable); return; }
+            if (!repInfos.ok) { await echec(GITHUB_MESSAGES.reseau); return; }
+
+            const infos = await repInfos.json();
+            const branche = lien.branche || infos.default_branch;
+            if (!branche) { await echec(GITHUB_MESSAGES.introuvable); return; }
+
+            // ÉTAPE 2 : la liste de tous les fichiers de la branche, avec leur poids réel
+            majProgressionImport('Lecture de la liste des fichiers...');
+            let repArbre;
+            try {
+                repArbre = await fetch('https://api.github.com/repos/' + lien.proprietaire + '/' + lien.depot +
+                    '/git/trees/' + encodeURIComponent(branche) + '?recursive=1');
+            } catch (e) {
+                await echec(GITHUB_MESSAGES.reseau);
+                return;
+            }
+            if (githubLimiteAtteinte(repArbre)) { await echec(GITHUB_MESSAGES.tropDeDemandes); return; }
+            if (repArbre.status === 409) { await echec(GITHUB_MESSAGES.vide); return; }
+            if (repArbre.status === 404) { await echec(GITHUB_MESSAGES.introuvable); return; }
+            if (!repArbre.ok) { await echec(GITHUB_MESSAGES.reseau); return; }
+
+            const arbre = await repArbre.json();
+            if (arbre.truncated) { await echec(GITHUB_MESSAGES.tropVolumineux); return; }
+
+            const fichiers = (arbre.tree || []).filter(function(el) { return el.type === 'blob'; });
+            if (fichiers.length === 0) { await echec(GITHUB_MESSAGES.vide); return; }
+
+            // BLOCAGE UNIQUE : somme des poids réels, avant tout téléchargement
+            let totalAnnonce = 0;
+            fichiers.forEach(function(f) { totalAnnonce += Number(f.size) || 0; });
+            if (totalAnnonce > GITHUB_TAILLE_MAX_MO * 1024 * 1024) {
+                await echec(GITHUB_MESSAGES.tropVolumineux);
+                return;
+            }
+
+            // Même règle que l'import d'un dossier : un fichier HTML est obligatoire
+            if (!fichiers.some(function(f) { return f.path.toLowerCase().endsWith('.html'); })) {
+                await echec(GITHUB_MESSAGES.sansHtml);
+                return;
+            }
+
+            // ÉTAPE 3 : téléchargement de chaque fichier, quelques-uns à la fois
+            const urlBase = 'https://raw.githubusercontent.com/' + lien.proprietaire + '/' + lien.depot + '/' + encodeURIComponent(branche) + '/';
+            const resultats = new Array(fichiers.length);
+            let prochain = 0;
+            let termines = 0;
+            let limiteVue = false;
+            majProgressionImport('Téléchargement 0 / ' + fichiers.length);
+
+            const ouvrier = async function() {
+                while (true) {
+                    const i = prochain++;
+                    if (i >= fichiers.length) return;
+                    const r = await telechargerFichierGithub(urlBase, fichiers[i].path);
+                    resultats[i] = r;
+                    if (r.limite) limiteVue = true;
+                    termines++;
+                    majProgressionImport('Téléchargement ' + termines + ' / ' + fichiers.length);
+                }
+            };
+            const ouvriers = [];
+            for (let k = 0; k < GITHUB_TELECHARGEMENTS_SIMULTANES; k++) ouvriers.push(ouvrier());
+            await Promise.all(ouvriers);
+
+            if (limiteVue) { await echec(GITHUB_MESSAGES.tropDeDemandes); return; }
+            if (resultats.some(function(r) { return !r || !r.ok; })) {
+                await echec(GITHUB_MESSAGES.echecTelechargement);
+                return;
+            }
+
+            // ÉTAPE 4 : rangement au même format que l'import d'un dossier
+            const converties = fichiers.map(function(f, i) {
+                return {
+                    name: f.path.split('/').pop(),
+                    webkitRelativePath: lien.depot + '/' + f.path,
+                    buffer: resultats[i].buffer,
+                    type: typeMimeDepuisNom(f.path)
+                };
+            });
+
+            filesData = converties;
+            await stockerNatif('files_data', converties);
+            await stockerNatif('sourceType', 'dossier');
+            await supprimerNatif('indexPrefere');
+            invalidateSitePreviewCache();
+            if (champ) champ.value = '';
+            await refreshFilesScreenUI();
+
+        } catch (err) {
+            console.error('[GitHub] Erreur import :', err);
+            await echec(GITHUB_MESSAGES.reseau);
+        } finally {
+            githubEnCours = false;
+            majProgressionImport('Veuillez patienter');
+        }
+    }
+
+    const gitBtn = document.getElementById('githubImportBtn');
+    if (gitBtn) gitBtn.addEventListener('click', importerDepuisGithub);
+    const gitChamp = document.getElementById('githubLienInput');
+    if (gitChamp) {
+        gitChamp.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') importerDepuisGithub();
         });
     }
 
