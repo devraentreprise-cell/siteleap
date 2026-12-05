@@ -125,6 +125,41 @@
     </div>
 </div>
 
+<!-- ══════════════════════════════════════════════════════════════ -->
+<!-- SHEET : Sélection (créer nouveau / mettre à jour)              -->
+<!-- ══════════════════════════════════════════════════════════════ -->
+<div class="sheet-overlay" id="sheetSelectionOverlay"></div>
+<div class="sheet" id="sheetSelection" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="sheet-handle-wrap" id="sheetSelectionHandle">
+        <div class="sheet-handle"></div>
+    </div>
+
+    <div class="sheet-scroll">
+        <h2 class="sheet-title">Que voulez-vous faire ?</h2>
+        <p class="sheet-sub">Créer un nouveau projet ou sélectionner un projet que vous souhaitez mettre à jour.</p>
+
+        <button type="button" class="btn-creer-option" id="btnCreerOption" data-type="nouveau">
+            <svg viewBox="0 0 24 24">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            Créer un nouveau projet
+            <div class="check-mark">
+                <svg viewBox="0 0 24 24"><polyline points="4 12 9 17 20 6"/></svg>
+            </div>
+        </button>
+
+        <div class="sheet-divider">Ou mettre à jour un projet</div>
+
+        <div class="projets-list" id="sheetProjetsList"></div>
+    </div>
+
+    <div class="sheet-actions">
+        <button type="button" class="sheet-btn sheet-btn-cancel" id="btnSheetAnnuler">Annuler</button>
+        <button type="button" class="sheet-btn sheet-btn-primary" id="btnSheetValider" disabled>Valider</button>
+    </div>
+</div>
+
 <style>
 #create-sheet-container .screen { display: none; min-width: 0; max-width: 100%; overflow-x: clip; }
 #create-sheet-container .screen.active { display: block; }
@@ -149,7 +184,6 @@
 }
 #create-sheet-container #principal.active { display: flex; flex-direction: column; }
 
-/* ✅ CORRIGÉ : animation retirée, le shell gère l'ouverture du create-sheet */
 #create-sheet-container .slide-up-shell {
     flex: 1;
     min-height: 0;
@@ -160,9 +194,6 @@
     overflow-x: clip;
 }
 
-/* ═══════════════════════════════════════════
-   EN-TÊTE PROMO EN HAUT DE PAGE
-   ═══════════════════════════════════════════ */
 #create-sheet-container .promo-hero {
     padding: 18px 6px 12px;
     flex-shrink: 0;
@@ -184,9 +215,6 @@
     margin: 0;
 }
 
-/* ═══════════════════════════════════════════
-   CARROUSEL ET SECTIONS
-   ═══════════════════════════════════════════ */
 #create-sheet-container .carousel-viewport {
     flex: 1;
     min-height: 0;
@@ -302,9 +330,6 @@
     text-overflow: ellipsis;
 }
 
-/* ═══════════════════════════════════════════
-   LISTE OUVERTE (SANS RECTANGLE ENGLOBANT)
-   ═══════════════════════════════════════════ */
 #create-sheet-container .section-list {
     flex: 1;
     display: flex;
@@ -374,9 +399,6 @@
     filter: grayscale(1);
 }
 
-/* ═══════════════════════════════════════════
-   ICÔNE / CONTENU / FIN (VERT & BLANC)
-   ═══════════════════════════════════════════ */
 #create-sheet-container .item-icon {
     flex-shrink: 0;
     width: 40px;
@@ -468,9 +490,6 @@
     transition: filter .2s ease;
 }
 
-/* ═══════════════════════════════════════════
-   CHAMPS D'ÉDITION
-   ═══════════════════════════════════════════ */
 #create-sheet-container .edit-field {
     position: relative;
     background: rgba(255, 255, 255, 0.025);
@@ -522,9 +541,6 @@
     stroke-linejoin: round;
 }
 
-/* ═══════════════════════════════════════════
-   ERREURS (BLANC & VERT)
-   ═══════════════════════════════════════════ */
 #create-sheet-container .error-message {
     font-size: 0.78rem;
     color: #ffffff;
@@ -550,9 +566,6 @@
 }
 #create-sheet-container .edit-field.has-error { border-bottom-color: #ffffff; }
 
-/* ═══════════════════════════════════════════
-   DOTS
-   ═══════════════════════════════════════════ */
 #create-sheet-container .section-dots {
     display: flex;
     justify-content: center;
@@ -577,9 +590,6 @@
     box-shadow: 0 0 12px rgba(16, 185, 129, 0.7);
 }
 
-/* ═══════════════════════════════════════════
-   BOUTON PRINCIPAL (GLASSMORPHISME VERT) + SPINNER
-   ═══════════════════════════════════════════ */
 #create-sheet-container .btn-primary-full {
     background: linear-gradient(135deg, rgba(16, 185, 129, 0.9) 0%, rgba(5, 150, 105, 0.9) 100%);
     backdrop-filter: blur(14px);
@@ -638,6 +648,308 @@
 #create-sheet-container .item-end {
     transition: opacity .7s ease, filter .7s ease;
 }
+
+/* ══════════════════════════════════════════════════════════════
+   SHEET DE SÉLECTION (créer nouveau / mettre à jour)
+   ══════════════════════════════════════════════════════════════ */
+.sheet-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.5);
+    z-index: 100000;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .28s ease;
+}
+.sheet-overlay.visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.sheet {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 100001;
+    background: #ffffff;
+    color: #0b1220;
+    border-radius: 24px 24px 0 0;
+    height: 75dvh;
+    display: flex;
+    flex-direction: column;
+    transform: translateY(105%);
+    transition: transform .32s cubic-bezier(.22,1,.36,1);
+    will-change: transform;
+    box-shadow: 0 -20px 45px -15px rgba(0,0,0,.5);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+.sheet.visible { transform: translateY(0); }
+.sheet.dragging { transition: none; }
+
+.sheet-handle-wrap {
+    flex-shrink: 0;
+    padding: 12px 22px 4px;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+.sheet-handle {
+    width: 40px;
+    height: 4px;
+    background: #cbd5e1;
+    border-radius: 2px;
+    margin: 0 auto;
+}
+
+.sheet-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px 14px 16px;
+}
+
+.sheet-title {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #0b1220;
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+    margin-bottom: 6px;
+}
+.sheet-sub {
+    font-size: 0.86rem;
+    color: #64748b;
+    line-height: 1.5;
+    margin-bottom: 18px;
+}
+
+.btn-creer-option {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    padding: 15px 16px;
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: #ffffff;
+    border: 2px solid transparent;
+    border-radius: 14px;
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 12px 24px -10px rgba(16,185,129,.7);
+    transition: box-shadow .15s ease, border-color .15s ease;
+}
+.btn-creer-option svg {
+    width: 20px; height: 20px;
+    stroke: currentColor; fill: none;
+    stroke-width: 2.6;
+    stroke-linecap: round; stroke-linejoin: round;
+}
+.btn-creer-option.selected {
+    border-color: #ffffff;
+    box-shadow: 0 0 0 3px #10b981, 0 12px 24px -10px rgba(16,185,129,.9);
+}
+.btn-creer-option .check-mark {
+    position: absolute;
+    top: 50%; right: 14px;
+    transform: translateY(-50%);
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: #ffffff;
+    color: #10b981;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity .15s ease;
+}
+.btn-creer-option .check-mark svg {
+    width: 14px; height: 14px;
+    stroke: #10b981;
+    stroke-width: 3.5;
+}
+.btn-creer-option.selected .check-mark { opacity: 1; }
+
+.sheet-divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 18px 0 12px;
+    color: #94a3b8;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+.sheet-divider::before,
+.sheet-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: #e2e8f0;
+}
+
+.sheet .projets-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.sheet .projet-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 10px 12px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    text-align: left;
+    color: #0b1220;
+    cursor: pointer;
+    transition: background-color .15s ease, border-color .15s ease;
+    font-family: inherit;
+    position: relative;
+}
+.sheet .projet-item.selected {
+    background: #ecfdf5;
+    border-color: #10b981;
+    border-width: 1.5px;
+}
+
+.sheet .projet-avatar {
+    flex-shrink: 0;
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #f1f5f9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.sheet .projet-avatar img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.sheet .projet-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.sheet .projet-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+.sheet .projet-nom {
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: #0b1220;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+}
+.sheet .projet-bottom {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+.sheet .projet-statut {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+    color: #047857;
+}
+.sheet .projet-statut .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #10b981;
+    box-shadow: 0 0 0 3px rgba(16,185,129,.18);
+    flex-shrink: 0;
+}
+.sheet .projet-sep {
+    width: 3px; height: 3px;
+    border-radius: 50%;
+    background: #cbd5e1;
+    flex-shrink: 0;
+}
+.sheet .projet-date {
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: #94a3b8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sheet .projet-check {
+    position: absolute;
+    top: 10px; right: 10px;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2px solid #cbd5e1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color .15s ease, border-color .15s ease;
+}
+.sheet .projet-check svg {
+    width: 12px; height: 12px;
+    stroke: #ffffff; fill: none; stroke-width: 3;
+    stroke-linecap: round; stroke-linejoin: round;
+    opacity: 0;
+    transition: opacity .15s ease;
+}
+.sheet .projet-item.selected .projet-check {
+    background: #10b981;
+    border-color: #10b981;
+}
+.sheet .projet-item.selected .projet-check svg { opacity: 1; }
+
+.sheet-actions {
+    flex-shrink: 0;
+    display: flex;
+    gap: 10px;
+    padding: 12px 14px calc(18px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid #f1f5f9;
+    background: #ffffff;
+}
+.sheet-btn {
+    flex: 1;
+    padding: 14px 12px;
+    border-radius: 13px;
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    border: none;
+    transition: transform .15s ease, opacity .15s ease;
+}
+.sheet-btn:active { transform: scale(.97); }
+.sheet-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.sheet-btn-cancel { background: #f1f5f9; color: #0b1220; }
+.sheet-btn-primary {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: #ffffff;
+    box-shadow: 0 12px 24px -10px rgba(16,185,129,.7);
+}
 </style>
 
 <script>
@@ -656,7 +968,6 @@
         }
     }
 
-    /* ✅ CORRIGÉ : animation désactivée, le shell gère l'ouverture du create-sheet */
     function jouerEntreeRapideDepuisBas() {
         return;
     }
@@ -1063,6 +1374,239 @@
         });
     }
 
+    /* ══════════════════════════════════════════════════════════════
+       SHEET DE SÉLECTION — créer nouveau / mettre à jour
+       ══════════════════════════════════════════════════════════════ */
+    const sheetOverlay = document.getElementById('sheetSelectionOverlay');
+    const sheet = document.getElementById('sheetSelection');
+    const sheetHandle = document.getElementById('sheetSelectionHandle');
+    const sheetProjetsList = document.getElementById('sheetProjetsList');
+    const btnCreerOption = document.getElementById('btnCreerOption');
+    const btnSheetAnnuler = document.getElementById('btnSheetAnnuler');
+    const btnSheetValider = document.getElementById('btnSheetValider');
+
+    let selection = null;
+    let projetsActifs = [];
+
+    function echapper(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function formatDate(ts) {
+        if (!ts) return '';
+        const d = new Date(ts);
+        if (isNaN(d.getTime())) return typeof ts === 'string' ? ts : '';
+        const mois = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin',
+                      'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+        return String(d.getDate()).padStart(2, '0') + ' ' + mois[d.getMonth()] + ' ' + d.getFullYear();
+    }
+
+    function getProjetsActifs() {
+        const cache = window._cacheProjetsModule;
+        if (!cache || !cache.loaded || !Array.isArray(cache.projets)) return [];
+        return cache.projets.filter(function(p) {
+            if (!p) return false;
+            const st = String(p.statut || '').toLowerCase().replace(/-/g, '_');
+            return st === 'actif';
+        });
+    }
+
+    function rendreBoutonCreer() {
+        const sel = selection && selection.type === 'nouveau';
+        btnCreerOption.classList.toggle('selected', !!sel);
+    }
+
+    function rendreListeProjets() {
+        if (!sheetProjetsList) return;
+
+        if (projetsActifs.length === 0) {
+            sheetProjetsList.innerHTML = '<p style="color:#94a3b8;font-size:0.85rem;text-align:center;padding:16px 0;">Aucun projet actif à mettre à jour.</p>';
+            return;
+        }
+
+        let html = '';
+        projetsActifs.forEach(function(p) {
+            const idProjet = p.id || p.nom;
+            const selected = selection && selection.type === 'projet' && String(selection.id) === String(idProjet);
+            const dateStr = formatDate(p.creeLe || p.date);
+            const img = p.imageUrl || p.image || '';
+            html +=
+                '<button type="button" class="projet-item' + (selected ? ' selected' : '') + '" data-id="' + echapper(idProjet) + '">' +
+                    '<div class="projet-avatar">' +
+                        (img ? '<img src="' + echapper(img) + '" alt="">' : '') +
+                    '</div>' +
+                    '<div class="projet-body">' +
+                        '<div class="projet-top">' +
+                            '<div class="projet-nom">' + echapper(p.nom || 'Sans nom') + '</div>' +
+                        '</div>' +
+                        '<div class="projet-bottom">' +
+                            '<span class="projet-statut"><span class="dot"></span>Actif</span>' +
+                            (dateStr ? '<span class="projet-sep"></span><span class="projet-date">' + echapper(dateStr) + '</span>' : '') +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="projet-check">' +
+                        '<svg viewBox="0 0 24 24"><polyline points="4 12 9 17 20 6"/></svg>' +
+                    '</div>' +
+                '</button>';
+        });
+        sheetProjetsList.innerHTML = html;
+
+        sheetProjetsList.querySelectorAll('.projet-item').forEach(function(item) {
+            item.addEventListener('click', function() {
+                const id = item.dataset.id;
+                if (selection && selection.type === 'projet' && String(selection.id) === String(id)) {
+                    selection = null;
+                } else {
+                    const projet = projetsActifs.find(function(p) { return String(p.id || p.nom) === String(id); });
+                    if (projet) {
+                        selection = { type: 'projet', id: projet.id || projet.nom, nom: projet.nom };
+                    }
+                }
+                rendreBoutonCreer();
+                rendreListeProjets();
+                majBoutonValider();
+            });
+        });
+    }
+
+    function majBoutonValider() {
+        btnSheetValider.disabled = !selection;
+    }
+
+    function rafraichirSheet() {
+        rendreBoutonCreer();
+        rendreListeProjets();
+        majBoutonValider();
+    }
+
+    btnCreerOption.addEventListener('click', function() {
+        if (selection && selection.type === 'nouveau') {
+            selection = null;
+        } else {
+            selection = { type: 'nouveau' };
+        }
+        rafraichirSheet();
+    });
+
+    function ouvrirSheetSelection() {
+        selection = null;
+        projetsActifs = getProjetsActifs();
+        rafraichirSheet();
+        sheetOverlay.classList.add('visible');
+        sheet.classList.add('visible');
+        sheet.setAttribute('aria-hidden', 'false');
+        // ═══ COMMUNICATION AVEC index.html ═══
+        window._sheetSelectionOuverte = true;
+        document.body.classList.add('modal-open');
+        pousserSentinel();
+    }
+
+    function fermerSheetSelection() {
+        sheetOverlay.classList.remove('visible');
+        sheet.classList.remove('visible');
+        sheet.setAttribute('aria-hidden', 'true');
+        selection = null;
+        // ═══ COMMUNICATION AVEC index.html ═══
+        window._sheetSelectionOuverte = false;
+        document.body.classList.remove('modal-open');
+        retirerSentinel();
+    }
+
+    sheetOverlay.addEventListener('click', fermerSheetSelection);
+    btnSheetAnnuler.addEventListener('click', fermerSheetSelection);
+
+    btnSheetValider.addEventListener('click', function() {
+        if (!selection) return;
+
+        if (selection.type === 'nouveau') {
+            fermerSheetSelection();
+            setTimeout(function() {
+                if (typeof window.lancerCreationProjet === 'function') {
+                    window.lancerCreationProjet();
+                }
+            }, 300);
+        } else if (selection.type === 'projet') {
+            const id = selection.id;
+            fermerSheetSelection();
+            setTimeout(function() {
+                if (typeof window.mettreAJourProjetDepuisSelection === 'function') {
+                    window.mettreAJourProjetDepuisSelection(id);
+                } else {
+                    console.error('[Mise à jour] mettreAJourProjetDepuisSelection indisponible.');
+                    if (typeof window.showNotification === 'function') {
+                        window.showNotification('Fonction de mise à jour indisponible.', 'error');
+                    }
+                }
+            }, 300);
+        }
+    });
+
+    /* ── Drag-down ── */
+    let sheetStartY = 0, sheetDragging = false, sheetDelta = 0;
+    function sheetOnStart(e) {
+        sheetStartY = e.touches ? e.touches[0].clientY : e.clientY;
+        sheetDragging = true;
+        sheetDelta = 0;
+        sheet.classList.add('dragging');
+        document.addEventListener('touchmove', sheetOnMove, { passive: false });
+        document.addEventListener('touchend', sheetOnEnd);
+        document.addEventListener('mousemove', sheetOnMove);
+        document.addEventListener('mouseup', sheetOnEnd);
+    }
+    function sheetOnMove(e) {
+        if (!sheetDragging) return;
+        const y = e.touches ? e.touches[0].clientY : e.clientY;
+        sheetDelta = Math.max(0, y - sheetStartY);
+        sheet.style.transform = 'translateY(' + sheetDelta + 'px)';
+        if (e.cancelable) e.preventDefault();
+    }
+    function sheetOnEnd() {
+        if (!sheetDragging) return;
+        sheetDragging = false;
+        sheet.classList.remove('dragging');
+        sheet.style.transform = '';
+        if (sheetDelta > 80) fermerSheetSelection();
+        document.removeEventListener('touchmove', sheetOnMove);
+        document.removeEventListener('touchend', sheetOnEnd);
+        document.removeEventListener('mousemove', sheetOnMove);
+        document.removeEventListener('mouseup', sheetOnEnd);
+    }
+    sheetHandle.addEventListener('touchstart', sheetOnStart, { passive: true });
+    sheetHandle.addEventListener('mousedown', sheetOnStart);
+
+    /* ── Bouton retour natif ── */
+    let sentinelActif = false;
+    let _ignoreProchainPopstate = false;
+
+    function pousserSentinel() {
+        if (sentinelActif) return;
+        try {
+            history.pushState({ sheet: true }, '', window.location.href);
+            sentinelActif = true;
+        } catch (e) {}
+    }
+    function retirerSentinel() {
+        if (!sentinelActif) return;
+        sentinelActif = false;
+        _ignoreProchainPopstate = true;
+        try { history.back(); } catch (e) { _ignoreProchainPopstate = false; }
+    }
+    window.addEventListener('popstate', function() {
+        if (_ignoreProchainPopstate) {
+            _ignoreProchainPopstate = false;
+            return;
+        }
+        if (sheet.classList.contains('visible')) {
+            fermerSheetSelection();
+            sentinelActif = false;
+        }
+    });
+
+    /* ══════════════════════════════════════════════════════════════
+       BOUTON "VALIDER ET CONTINUER"
+       ══════════════════════════════════════════════════════════════ */
     const lancerBtn = document.getElementById('lancerBtn');
     if (lancerBtn) {
         lancerBtn.addEventListener('click', async function() {
@@ -1093,8 +1637,10 @@
                 if (!isValid) { document.getElementById('rowFiles').classList.add('has-error'); _remonterPourErreur(); return; }
             }
 
-            setLancerBtnLoading(true, 'Création en cours...');
+            // Sauvegarder les valeurs avant d'ouvrir la sheet
             try {
+                await stockerNatif('nomApp', nom);
+                await stockerNatif('nomCourt', nomCourt);
                 const config = {
                     nom, nomCourt,
                     couleurFond: (await recupererNatif('couleurFond')) || '#ffffff',
@@ -1108,15 +1654,24 @@
                     typeOuverture: (await recupererNatif('typeOuverture')) || null
                 };
                 localStorage.setItem('infosPWA', JSON.stringify(config));
-                if (typeof window.lancerCreationProjet === 'function') {
-                    await window.lancerCreationProjet();
-                } else {
-                    window.dispatchEvent(new CustomEvent('demande-paiement-recap', { detail: config }));
+            } catch (e) {}
+
+            const actifs = getProjetsActifs();
+            if (actifs.length > 0) {
+                ouvrirSheetSelection();
+            } else {
+                setLancerBtnLoading(true, 'Création en cours...');
+                try {
+                    if (typeof window.lancerCreationProjet === 'function') {
+                        await window.lancerCreationProjet();
+                    } else {
+                        window.dispatchEvent(new CustomEvent('demande-paiement-recap', { detail: JSON.parse(localStorage.getItem('infosPWA') || '{}') }));
+                    }
+                } catch (e) {
+                    showNotification('Erreur : ' + e.message, 'error');
+                } finally {
+                    setLancerBtnLoading(false);
                 }
-            } catch (e) {
-                showNotification('Erreur : ' + e.message, 'error');
-            } finally {
-                setLancerBtnLoading(false);
             }
         });
     }
