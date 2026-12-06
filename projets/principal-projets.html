@@ -183,6 +183,23 @@
     -webkit-tap-highlight-color: transparent;
 }
 
+#principal-projets-container,
+#principal-projets-container * {
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+#principal-projets-container input,
+#principal-projets-container textarea {
+    -webkit-user-select: text;
+    -moz-user-select: text;
+    -ms-user-select: text;
+    user-select: text;
+}
+
 #principal-projets-container {
     --green: #10b981;
     --green-dark: #059669;
@@ -1208,13 +1225,16 @@
     document.addEventListener('touchstart', function(e) {
         if (!menuOuvert) return;
         if (ctxMenu.contains(e.target)) return;
-        if (e.target.closest && e.target.closest('.projet-item')) return;
+        e.preventDefault();
+        e.stopPropagation();
         fermerMenu();
-    }, { passive: true });
+    }, { passive: false });
+
     document.addEventListener('mousedown', function(e) {
         if (!menuOuvert) return;
         if (ctxMenu.contains(e.target)) return;
-        if (e.target.closest && e.target.closest('.projet-item')) return;
+        e.preventDefault();
+        e.stopPropagation();
         fermerMenu();
     });
 
@@ -1617,6 +1637,7 @@
        ══════════════════════════════════════════════════════════════ */
     function brancherAppuiLong(item) {
         const projetId = item.dataset.id;
+        let appuiLongDeclenche = false;
 
         function demarrerAppui(e) {
             if (e.touches && e.touches.length > 1) return;
@@ -1624,11 +1645,13 @@
             pointAppui.x = t.clientX;
             pointAppui.y = t.clientY;
             appuiEnCours = true;
+            appuiLongDeclenche = false;
             item.classList.add('pressed');
 
             timerAppuiLong = setTimeout(() => {
                 if (!appuiEnCours) return;
                 appuiEnCours = false;
+                appuiLongDeclenche = true;
                 if (navigator.vibrate) {
                     try { navigator.vibrate(30); } catch (err) {}
                 }
@@ -1656,9 +1679,22 @@
         item.addEventListener('mousemove', deplacerAppui);
         item.addEventListener('mouseup', annulerAppui);
         item.addEventListener('mouseleave', annulerAppui);
+
+        // NOUVEAU : clic normal → ouvre le projet
+        item.addEventListener('click', function(e) {
+            if (appuiLongDeclenche) {
+                appuiLongDeclenche = false;
+                return;
+            }
+            ouvrirProjet(projetId);
+        });
     }
 
     document.addEventListener('contextmenu', function(e) {
+        if (e.target.closest && e.target.closest('.projet-item')) e.preventDefault();
+    });
+
+    document.addEventListener('selectstart', function(e) {
         if (e.target.closest && e.target.closest('.projet-item')) e.preventDefault();
     });
 
