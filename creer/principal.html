@@ -122,41 +122,41 @@
             <span class="btn-spinner" id="lancerBtnSpinner" aria-hidden="true"></span>
             <span class="btn-label" id="lancerBtnLabel">Valider et continuer</span>
         </button>
-    </div>
-</div>
 
-<!-- ══════════════════════════════════════════════════════════════ -->
-<!-- SHEET : Sélection (créer nouveau / mettre à jour)              -->
-<!-- ══════════════════════════════════════════════════════════════ -->
-<div class="sheet-overlay" id="sheetSelectionOverlay"></div>
-<div class="sheet" id="sheetSelection" role="dialog" aria-modal="true" aria-hidden="true">
-    <div class="sheet-handle-wrap" id="sheetSelectionHandle">
-        <div class="sheet-handle"></div>
-    </div>
-
-    <div class="sheet-scroll">
-        <h2 class="sheet-title">Que voulez-vous faire ?</h2>
-        <p class="sheet-sub">Créer un nouveau projet ou sélectionner un projet que vous souhaitez mettre à jour.</p>
-
-        <button type="button" class="btn-creer-option" id="btnCreerOption" data-type="nouveau">
-            <svg viewBox="0 0 24 24">
-                <line x1="12" y1="5" x2="12" y2="19"></line>
-                <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg>
-            Créer un nouveau projet
-            <div class="check-mark">
-                <svg viewBox="0 0 24 24"><polyline points="4 12 9 17 20 6"/></svg>
+        <!-- ══════════════════════════════════════════════════════════════ -->
+        <!-- SHEET : Sélection (créer nouveau / mettre à jour)              -->
+        <!-- ══════════════════════════════════════════════════════════════ -->
+        <div class="sheet-overlay" id="sheetSelectionOverlay"></div>
+        <div class="sheet" id="sheetSelection" role="dialog" aria-modal="true" aria-hidden="true">
+            <div class="sheet-handle-wrap" id="sheetSelectionHandle">
+                <div class="sheet-handle"></div>
             </div>
-        </button>
 
-        <div class="sheet-divider">Ou mettre à jour un projet</div>
+            <div class="sheet-scroll">
+                <h2 class="sheet-title">Que voulez-vous faire ?</h2>
+                <p class="sheet-sub">Créer un nouveau projet ou sélectionner un projet que vous souhaitez mettre à jour.</p>
 
-        <div class="projets-list" id="sheetProjetsList"></div>
-    </div>
+                <button type="button" class="btn-creer-option" id="btnCreerOption" data-type="nouveau">
+                    <svg viewBox="0 0 24 24">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                    Créer un nouveau projet
+                    <div class="check-mark">
+                        <svg viewBox="0 0 24 24"><polyline points="4 12 9 17 20 6"/></svg>
+                    </div>
+                </button>
 
-    <div class="sheet-actions">
-        <button type="button" class="sheet-btn sheet-btn-cancel" id="btnSheetAnnuler">Annuler</button>
-        <button type="button" class="sheet-btn sheet-btn-primary" id="btnSheetValider" disabled>Valider</button>
+                <div class="sheet-divider">Ou mettre à jour un projet</div>
+
+                <div class="projets-list" id="sheetProjetsList"></div>
+            </div>
+
+            <div class="sheet-actions">
+                <button type="button" class="sheet-btn sheet-btn-cancel" id="btnSheetAnnuler">Annuler</button>
+                <button type="button" class="sheet-btn sheet-btn-primary" id="btnSheetValider" disabled>Valider</button>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -685,6 +685,12 @@
 .sheet.visible { transform: translateY(0); }
 .sheet.dragging { transition: none; }
 
+/* Garde-fou : la sheet est invisible si #principal n'est pas actif */
+#principal:not(.active) .sheet,
+#principal:not(.active) .sheet-overlay {
+    display: none !important;
+}
+
 .sheet-handle-wrap {
     flex-shrink: 0;
     padding: 12px 22px 4px;
@@ -967,6 +973,7 @@
             label.textContent = actif ? (texte || 'Création en cours...') : 'Valider et continuer';
         }
     }
+    window.setLancerBtnLoading = setLancerBtnLoading;
 
     function jouerEntreeRapideDepuisBas() {
         return;
@@ -1521,6 +1528,7 @@
         if (!selection) return;
 
         if (selection.type === 'nouveau') {
+            setLancerBtnLoading(true, 'Création en cours...');
             fermerSheetSelection();
             setTimeout(function() {
                 if (typeof window.lancerCreationProjet === 'function') {
@@ -1529,12 +1537,14 @@
             }, 300);
         } else if (selection.type === 'projet') {
             const id = selection.id;
+            setLancerBtnLoading(true, 'Mise à jour en cours...');
             fermerSheetSelection();
             setTimeout(function() {
                 if (typeof window.mettreAJourProjetDepuisSelection === 'function') {
                     window.mettreAJourProjetDepuisSelection(id);
                 } else {
                     console.error('[Mise à jour] mettreAJourProjetDepuisSelection indisponible.');
+                    setLancerBtnLoading(false);
                     if (typeof window.showNotification === 'function') {
                         window.showNotification('Fonction de mise à jour indisponible.', 'error');
                     }
