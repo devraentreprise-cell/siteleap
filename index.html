@@ -701,6 +701,8 @@ window.addEventListener('popstate', function(e) {
     if (activeConfirmModal === 'files') { closeConfirmDeleteAllFiles(); return; }
     if (isGoogleAuthModalOpen) { closeGoogleAuthModal(); return; }
     if (isRefSheetOpen) { closeRefSheet(); return; }
+    // Fermeture volontaire de la sheet de principal.html : ne pas traiter ce retour
+    if (window._ignorerPopstateSheet) { window._ignorerPopstateSheet = false; return; }
     // NOUVEAU : si la sheet de sélection de principal.html est ouverte, ne pas interférer
     if (window._sheetSelectionOuverte) return;
 
