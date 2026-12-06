@@ -1,5 +1,5 @@
 <!-- ============================================================ -->
-<!-- FINALISER-PROJET.HTML — Version corrigée v4 (avec langues)    -->
+<!-- FINALISER-PROJET.HTML — Version corrigée v5 (maskable 80%)    -->
 <!-- ============================================================ -->
 
 <div id="finaliser-projet-container">
@@ -364,11 +364,18 @@
         return { data: buf, size: taille, isText: false, nom: nomZip };
     }
 
+    // ✅ NOUVEAU : calcule le padding pour qu'un côté du logo
+    // occupe `pourcentageCote` de la largeur totale (ex. 0.80 = 80 %)
+    function paddingPourLargeurCote(taille, pourcentageCote) {
+        return Math.round((taille * (1 - pourcentageCote)) / 2);
+    }
+
+    // ✅ MODIFIÉ : maskable à 80 % de largeur (au lieu de ~60 %)
     const ICONES_A_GENERER = [
         { dossier: 'android', nom: 'icon-192.png',             taille: 192, padding: 0,   bg: null,      autoBg: false },
         { dossier: 'android', nom: 'icon-512.png',             taille: 512, padding: 0,   bg: null,      autoBg: false },
-        { dossier: 'android', nom: 'icon-192-maskable.png',    taille: 192, padding: 38,  bg: null,      autoBg: true  },
-        { dossier: 'android', nom: 'icon-512-maskable.png',    taille: 512, padding: 102, bg: null,      autoBg: true  },
+        { dossier: 'android', nom: 'icon-192-maskable.png',    taille: 192, padding: paddingPourLargeurCote(192, 0.80), bg: null, autoBg: true },
+        { dossier: 'android', nom: 'icon-512-maskable.png',    taille: 512, padding: paddingPourLargeurCote(512, 0.80), bg: null, autoBg: true },
         { dossier: 'ios',     nom: 'apple-touch-icon-180.png', taille: 180, padding: 0,   bg: '#ffffff', autoBg: false },
         { dossier: 'ios',     nom: 'apple-touch-icon-152.png', taille: 152, padding: 0,   bg: '#ffffff', autoBg: false },
         { dossier: 'favicon', nom: 'favicon-32.png',           taille: 32,  padding: 0,   bg: null,      autoBg: false }
@@ -879,7 +886,6 @@ self.addEventListener('fetch', (e) => {
     var estIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     var osDetecte = estIOS ? 'ios' : (/android/i.test(ua) ? 'android' : 'pc');
 
-    // NOUVEAU : détection de la langue
     var langueDetectee = 'fr';
     try {
         var langBrut = navigator.language || (navigator.languages && navigator.languages[0]) || 'fr';
