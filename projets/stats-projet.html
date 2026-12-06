@@ -25,6 +25,7 @@
                     <button type="button" class="tab active" data-view="installations">Installations</button>
                     <button type="button" class="tab" data-view="appareils">Appareils</button>
                     <button type="button" class="tab" data-view="pays">Pays</button>
+                    <button type="button" class="tab" data-view="langues">Langues</button>
                 </nav>
             </div>
 
@@ -76,6 +77,15 @@
                     <div class="card">
                         <div class="rows" id="deviceRows"></div>
                         <div class="diagram-caption" id="explainDevices">—</div>
+                    </div>
+                </section>
+
+                <!-- LANGUES -->
+                <section class="view" id="view-langues">
+                    <div class="card">
+                        <div class="eyebrow">Répartition par langue</div>
+                        <div class="rows" id="langueRows"></div>
+                        <div class="diagram-caption" id="explainLangues">—</div>
                     </div>
                 </section>
             </div>
@@ -248,7 +258,7 @@
 }
 #stats-projet-container .tabs {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     background: #e8edf3;
     border-radius: 15px;
     padding: 4px;
@@ -271,22 +281,12 @@
 }
 
 #stats-projet-container .container {
-    max-width: 740px;
+    max-width: 620px;
     margin: 0 auto;
-    padding: 16px 8px;
+    padding: 17px 16px;
 }
 #stats-projet-container .view { display: none; }
 #stats-projet-container .view.active { display: block; }
-
-#stats-projet-container #view-appareils {
-    width: 100%;
-    max-width: 724px;
-    margin: 0 auto;
-}
-#stats-projet-container #view-appareils .card {
-    width: 100%;
-    padding: 20px 18px;
-}
 
 #stats-projet-container .card {
     background: #fff;
@@ -355,12 +355,17 @@
     letter-spacing: -.075em;
     line-height: 1;
     margin-top: 12px;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
 }
 #stats-projet-container .hero-number .u {
-    font-size: .85rem;
+    font-size: .95rem;
     font-weight: 650;
-    opacity: .8;
-    margin-left: 8px;
+    opacity: .85;
+    letter-spacing: 0;
+    margin: 0;
 }
 #stats-projet-container .hero-sub {
     margin-top: 17px;
@@ -499,7 +504,7 @@
 #stats-projet-container .row-top {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     margin-bottom: 8px;
 }
 #stats-projet-container .row-dot {
@@ -514,17 +519,16 @@
     font-weight: 700;
 }
 #stats-projet-container .row-pct {
-    font-size: .82rem;
+    font-size: .78rem;
     font-weight: 700;
     color: var(--muted-2);
-    min-width: 46px;
-    text-align: right;
 }
 #stats-projet-container .row-count {
     font-size: 1rem;
     font-weight: 800;
-    min-width: 46px;
+    min-width: 34px;
     text-align: right;
+    font-variant-numeric: tabular-nums;
 }
 #stats-projet-container .track {
     height: 8px;
@@ -683,6 +687,29 @@
     color: var(--muted);
     border: 1px solid #e2e8f0;
 }
+
+/* ═══════ LANGUES ═══════ */
+#stats-projet-container .langue-row .row-dot {}
+#stats-projet-container .langue-row .row-label {}
+
+#stats-projet-container .langue-row-autres .row-dot {
+    background: #94a3b8 !important;
+}
+#stats-projet-container .langue-row-autres .fill {
+    background: #94a3b8 !important;
+}
+#stats-projet-container .langue-row-autres .row-label {
+    color: var(--muted);
+    font-weight: 600;
+}
+#stats-projet-container .langue-row-autres .row-count {
+    color: var(--muted);
+}
+
+@media (max-width:380px) {
+    #stats-projet-container .hero-number { font-size: 3.1rem; gap: 6px; }
+    #stats-projet-container .hero-number .u { font-size: .82rem; }
+}
 </style>
 
 <script>
@@ -706,7 +733,6 @@
     let currentPays = [];
     let mapTrying = false;
 
-    // ✅ MODIFICATION 1 : Variables de formules supprimées
     const JOURS_SEMAINE = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
     const R_DONUT = 56;
     const C_DONUT = 2 * Math.PI * R_DONUT;
@@ -714,7 +740,25 @@
     const STATS_DEMO = {
         installs_total: 38450,
         installs_android: 16200, installs_ios: 12800, installs_pc: 9450,
-        installs_7j: [720, 950, 1180, 1040, 1420, 890, 1250]
+        installs_7j: [720, 950, 1180, 1040, 1420, 890, 1250],
+        pays: {},
+        langues: {
+            fr: 10800,
+            en: 8500,
+            es: 5000,
+            pt: 3500,
+            ar: 2700,
+            de: 1900,
+            ru: 1500,
+            zh: 1200,
+            ja: 800,
+            it: 600,
+            nl: 450,
+            tr: 300,
+            ko: 200,
+            pl: 150,
+            sv: 100
+        }
     };
     const PAYS_DEMO = [
         { nom: 'Cameroun', lat: 3.848, lng: 11.502, count: 9200 },
@@ -741,7 +785,6 @@
         return 'en_attente';
     }
 
-    // ✅ MODIFICATION 1 : Les fonctions liées aux formules sont gardées pour le badge visuel mais n'influencent plus les données
     function normaliserFormule(f) {
         const v = String(f || 'decouverte').toLowerCase().replace(/[_\s+]/g, '-');
         if (v === 'pro') return 'pro';
@@ -871,7 +914,6 @@
     function appliquerDonnees() {
         if (!projetActif) return;
 
-        // ✅ MODIFICATION 1 : Variables isBloquee supprimées
         const s = estDemo ? STATS_DEMO : (statsReelles || {});
 
         $('topNom').textContent = projetActif.nom || 'Sans nom';
@@ -924,7 +966,6 @@
             $('installInsight').innerHTML = '<strong>' + formatNombre(aujourdhui) + " installations aujourd'hui</strong>, soit <strong>autant qu'hier</strong>.";
         }
 
-        // ✅ MODIFICATION 1 : Filtres isBloquee supprimés pour les appareils
         const android = s.installs_android || 0;
         const ios = s.installs_ios || 0;
         const pc = s.installs_pc || 0;
@@ -951,8 +992,7 @@
 
         const capDevices = $('explainDevices');
         capDevices.classList.remove('indispo');
-        
-        // ✅ MODIFICATION 1 : Bloc isBloquee.appareils supprimé
+
         const avecDonnees = devicesCourants.filter(d => d.count > 0);
         if (avecDonnees.length === 0) {
             capDevices.textContent = 'Aucune installation pour le moment.';
@@ -964,7 +1004,6 @@
             capDevices.innerHTML = '<strong>' + sommePct + ' %</strong> de vos utilisateurs sont sur <strong>' + top2[0].nom + ' et ' + top2[1].nom + '</strong>.';
         }
 
-        // ✅ MODIFICATION 1 : Filtre isBloquee.pays supprimé
         if (estDemo) {
             currentPays = PAYS_DEMO;
         } else {
@@ -974,6 +1013,8 @@
         if (mapReady) {
             drawMarkers(currentPays);
         }
+
+        rendreLangues(s.langues || {}, totalDev);
 
         requestAnimationFrame(() => animerToutesVues());
     }
@@ -998,6 +1039,110 @@
         });
     }
 
+    /* ═══════ RENDU DES LANGUES ═══════ */
+    const LANGUES_INFO = {
+        fr: { nom: 'Français',    couleur: '#10b981' },
+        en: { nom: 'Anglais',     couleur: '#3b82f6' },
+        es: { nom: 'Espagnol',    couleur: '#f59e0b' },
+        pt: { nom: 'Portugais',   couleur: '#6366f1' },
+        ar: { nom: 'Arabe',       couleur: '#ec4899' },
+        de: { nom: 'Allemand',    couleur: '#8b5cf6' },
+        ru: { nom: 'Russe',       couleur: '#ef4444' },
+        zh: { nom: 'Chinois',     couleur: '#14b8a6' },
+        ja: { nom: 'Japonais',    couleur: '#f97316' },
+        it: { nom: 'Italien',     couleur: '#06b6d4' },
+        nl: { nom: 'Néerlandais', couleur: '#84cc16' },
+        tr: { nom: 'Turc',        couleur: '#d946ef' },
+        ko: { nom: 'Coréen',      couleur: '#f43f5e' },
+        pl: { nom: 'Polonais',    couleur: '#a855f7' },
+        sv: { nom: 'Suédois',     couleur: '#0ea5e9' }
+    };
+
+    const COULEUR_AUTRES = '#94a3b8';
+
+    function rendreLangues(languesObj, totalDev) {
+        const el = $('langueRows');
+        const cap = $('explainLangues');
+        if (!el) return;
+
+        const toutes = Object.keys(languesObj || {}).map(function(code) {
+            const info = LANGUES_INFO[code] || { nom: 'Langue ' + code, couleur: COULEUR_AUTRES };
+            return {
+                code: code,
+                nom: info.nom,
+                couleur: info.couleur,
+                count: Number(languesObj[code]) || 0
+            };
+        }).filter(function(l) { return l.count > 0; });
+
+        toutes.sort(function(a, b) { return b.count - a.count; });
+
+        const total = toutes.reduce(function(s, l) { return s + l.count; }, 0);
+
+        const top9 = toutes.slice(0, 9);
+        const reste = toutes.slice(9);
+        const autresCount = reste.reduce(function(s, l) { return s + l.count; }, 0);
+
+        let lignes = top9.map(function(l) {
+            const pct = total > 0 ? l.count / total : 0;
+            return {
+                nom: l.nom,
+                couleur: l.couleur,
+                count: l.count,
+                pct: pct,
+                estAutres: false
+            };
+        });
+
+        if (autresCount > 0) {
+            lignes.push({
+                nom: 'Autres',
+                couleur: COULEUR_AUTRES,
+                count: autresCount,
+                pct: total > 0 ? autresCount / total : 0,
+                estAutres: true
+            });
+        }
+
+        if (lignes.length === 0) {
+            el.innerHTML = '<p style="color:#94a3b8;font-size:0.85rem;text-align:center;padding:16px 0;">Aucune donnée de langue pour le moment.</p>';
+            if (cap) cap.textContent = 'Aucune donnée de langue.';
+            return;
+        }
+
+        el.innerHTML = lignes.map(function(l) {
+            return '<div class="langue-row ' + (l.estAutres ? 'langue-row-autres' : '') + '">' +
+                '<div class="row-top">' +
+                    '<span class="row-dot" style="background:' + l.couleur + '"></span>' +
+                    '<span class="row-label">' + l.nom + '</span>' +
+                    '<span class="row-pct">' + Math.round(l.pct * 100) + ' %</span>' +
+                    '<span class="row-count">' + formatNombre(l.count) + '</span>' +
+                '</div>' +
+                '<div class="track"><div class="fill" data-w="' + (l.pct * 100) + '" style="background:' + l.couleur + '"></div></div>' +
+            '</div>';
+        }).join('');
+
+        if (cap) {
+            if (lignes.length === 1) {
+                cap.innerHTML = '<strong>100 %</strong> de vos utilisateurs parlent <strong>' + lignes[0].nom + '</strong>.';
+            } else {
+                const top2 = lignes.filter(function(l) { return !l.estAutres; }).slice(0, 2);
+                if (top2.length === 2) {
+                    const sommePct = Math.round((top2[0].pct + top2[1].pct) * 100);
+                    cap.innerHTML = '<strong>' + sommePct + ' %</strong> de vos utilisateurs parlent <strong>' + top2[0].nom + ' et ' + top2[1].nom + '</strong>.';
+                } else {
+                    cap.innerHTML = 'Vos utilisateurs parlent principalement <strong>' + lignes[0].nom + '</strong>.';
+                }
+            }
+        }
+
+        requestAnimationFrame(function() {
+            el.querySelectorAll('.fill').forEach(function(bar) {
+                bar.style.width = (Number(bar.dataset.w) || 0) + '%';
+            });
+        });
+    }
+
     function animerToutesVues() {
         const vueInst = $('view-installations');
         if (vueInst && vueInst.classList.contains('active')) {
@@ -1011,6 +1156,12 @@
                 el.style.width = (Number(el.dataset.w) || 0) + '%';
             });
             dessinerDonut();
+        }
+        const vueLang = $('view-langues');
+        if (vueLang && vueLang.classList.contains('active')) {
+            vueLang.querySelectorAll('.fill').forEach(el => {
+                el.style.width = (Number(el.dataset.w) || 0) + '%';
+            });
         }
     }
 
@@ -1037,7 +1188,22 @@
             });
         } else {
             screen.classList.remove('pays-active');
-            requestAnimationFrame(() => animerToutesVues());
+            requestAnimationFrame(function() {
+                animerToutesVues();
+                if (nom === 'langues') {
+                    const el = $('langueRows');
+                    if (el) {
+                        el.querySelectorAll('.fill').forEach(function(bar) {
+                            bar.style.width = '0';
+                        });
+                        requestAnimationFrame(function() {
+                            el.querySelectorAll('.fill').forEach(function(bar) {
+                                bar.style.width = (Number(bar.dataset.w) || 0) + '%';
+                            });
+                        });
+                    }
+                }
+            });
         }
     }
 
@@ -1237,7 +1403,6 @@
         const modalFinaliser = $('modalFinaliserProjet');
         if (modalFinaliser) modalFinaliser.addEventListener('click', lancerFinalisation);
 
-        // ✅ MODIFICATION 2 : Le popstate repousse l'état pour bloquer le shell
         window.addEventListener('popstate', function(e) {
             if (!_ecranActifStats) return;
             e.stopImmediatePropagation();
@@ -1286,6 +1451,7 @@
         $('stats-projet').classList.remove('pays-active');
         $('evoChart').innerHTML = '';
         $('deviceRows').innerHTML = '';
+        if ($('langueRows')) $('langueRows').innerHTML = '';
         $('donutTotal').textContent = '0';
         $('numInstalls').textContent = '0';
 
