@@ -181,6 +181,7 @@
     color: #ffffff;
     overflow: hidden;
     overflow-x: clip;
+    contain: paint;
 }
 #create-sheet-container #principal.active { display: flex; flex-direction: column; }
 
@@ -1108,7 +1109,7 @@
                 requestAnimationFrame(function() {
                     if (ca) {
                         ca.scrollTop = savedScroll;
-                        ca.style.scrollBehavior = '';
+                        ca.scrollBehavior = '';
                     }
                 });
             }
@@ -1601,7 +1602,12 @@
         if (!sentinelActif) return;
         sentinelActif = false;
         _ignoreProchainPopstate = true;
-        try { history.back(); } catch (e) { _ignoreProchainPopstate = false; }
+        window._ignorerPopstateSheet = true;
+        setTimeout(function() { window._ignorerPopstateSheet = false; }, 600);
+        try { history.back(); } catch (e) {
+            _ignoreProchainPopstate = false;
+            window._ignorerPopstateSheet = false;
+        }
     }
     window.addEventListener('popstate', function() {
         if (_ignoreProchainPopstate) {
